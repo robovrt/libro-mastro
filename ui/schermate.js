@@ -1,4 +1,5 @@
-// Schermate dell'app. Il Mese è in ui/mese.js; le altre sono ancora segnaposto: ognuna dice in quale versione arriva (SPEC §12).
+// Schermate dell'app. Mese, Nuova spesa e Buste e fisse sono in ui/mese.js, ui/spesa.js, ui/buste.js;
+// le altre sono ancora segnaposto: ognuna dice in quale versione arriva (SPEC §12).
 import { html, useState } from '../vendor/preact-htm.js';
 import { Dati } from './dati.js';
 import { TEMI, leggiScelta, salvaScelta } from './tema.js';

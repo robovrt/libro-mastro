@@ -221,4 +221,23 @@ code { font-size: .92em; }
 .spunta { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 600; }
 .spunta input { width: 24px; height: 24px; accent-color: var(--accento); }
 
+/* ---------- Buste e fisse (SPEC §2.10, §13) ---------- */
+.avviso-fisse { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.avviso-fisse .tasto-piccolo { display: grid; place-items: center; color: var(--avviso); border-color: var(--avviso); flex: none; }
+.busta, .fissa { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--card-bordo); }
+.busta:first-of-type { border-top: 0; }
+.fissa { grid-template-columns: 1fr auto; align-items: center; }
+.busta .nome, .fissa .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.busta .riga { align-items: center; }
+.busta .riga .nome { font-weight: 600; }
+.busta.sforata .traccia-barra div { background: var(--neg); }
+.pagata .nome, .pagata .importo-tocca { color: var(--testo-2); }
+.fissa .spunta { font-weight: 500; min-width: 0; }
+.spunta.piccola { min-height: 40px; font-size: 14px; font-weight: 500; color: var(--testo-2); }
+.importo-tocca {
+  min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--card-bordo);
+  background: var(--sfondo); font-weight: 600; white-space: nowrap;
+}
+.naviga-mese strong { color: var(--testo); font-size: 16px; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

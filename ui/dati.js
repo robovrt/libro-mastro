@@ -1,7 +1,7 @@
 // Impostazioni → Dati: import del file Excel, backup e ripristino (SPEC §4.1, §4.2, §6.1).
 // Tutto avviene sul telefono: il file scelto viene letto qui e salvato in IndexedDB, mai inviato.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { preparaImport, oggiLocale, spesePerse, descriviPerse, controllaSostituzione } from '../dati/importazione.js';
+import { preparaImport, oggiLocale, perditeSostituzione, descriviPerdite, testoConfermaPerdite, controllaSostituzione } from '../dati/importazione.js';
 import { leggiBackup, nomeBackup } from '../dati/salvataggio.js';
 import { leggiDati, salvaDati, proteggiDati, datiProtetti } from '../dati/archivio.js';
 import { condividiBackup, scaricaBackup } from './condivisione.js';
@@ -41,15 +41,16 @@ function Messaggio({ msg }) {
   return html`<p class=${msg.errore ? 'avviso-errore' : 'avviso-ok'} role="status">${msg.testo}</p>`;
 }
 
-/** Avviso del §2.9: spese inserite a mano che verrebbero cancellate, backup e spunta di conferma. */
+/** Avviso del §2.11: spese inserite a mano e modifiche alle fisse che verrebbero cancellate, backup e spunta di conferma. */
 function SpesePerse({ perse, confermato, onConferma, onBackup, occupato, azione }) {
   if (!perse.numero) return null;
+  const uno = perse.numero === 1;
   return html`
-    <p class="avviso-errore">Sul telefono ${perse.numero === 1 ? 'c\'è' : 'ci sono'} ${descriviPerse(perse)} che non ${perse.numero === 1 ? 'è' : 'sono'} nel file: ${azione} ${perse.numero === 1 ? 'verrà cancellata' : 'verranno cancellate'}.</p>
+    <p class="avviso-errore">Sul telefono ${uno ? 'c\'è' : 'ci sono'} ${descriviPerdite(perse)} che non ${uno ? 'è' : 'sono'} nel file: ${azione} ${uno ? 'verrà cancellata' : 'verranno cancellate'}.</p>
     <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onBackup}>Salva prima un backup</button>
     <label class="spunta">
       <input type="checkbox" checked=${confermato} onChange=${(ev) => onConferma(ev.currentTarget.checked)} />
-      <span>Ho capito: cancella ${perse.numero === 1 ? 'la spesa inserita' : `le ${perse.numero} spese inserite`} a mano</span>
+      <span>Ho capito: ${testoConfermaPerdite(perse)}</span>
     </label>`;
 }
 
@@ -168,10 +169,10 @@ export function Dati() {
   const libro = stato?.libro;
   return html`
     ${prova && html`<${AnteprimaImport} prova=${prova} giaDati=${!!libro} occupato=${occupato}
-      perse=${spesePerse(libro, prova.libro)} confermato=${confermato} onConfermaPerse=${setConfermato}
+      perse=${perditeSostituzione(libro, prova.libro)} confermato=${confermato} onConfermaPerse=${setConfermato}
       onConferma=${confermaImport} onAnnulla=${() => setProva(null)} onBackup=${condividi} />`}
     ${backup && html`<${AnteprimaRipristino} backup=${backup} giaDati=${!!libro} occupato=${occupato}
-      perse=${spesePerse(libro, backup.libro)} confermato=${confermato} onConfermaPerse=${setConfermato}
+      perse=${perditeSostituzione(libro, backup.libro)} confermato=${confermato} onConfermaPerse=${setConfermato}
       onConferma=${confermaRipristino} onAnnulla=${() => setBackup(null)} onBackup=${condividi} />`}
     <section class="card">
       <p class="lbl">Dati</p>

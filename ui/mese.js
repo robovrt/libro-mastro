@@ -5,6 +5,7 @@ import { leggiDati } from '../dati/archivio.js';
 import { oggiLocale } from '../dati/importazione.js';
 import { calcolaLibro } from '../engine/cashflow.js';
 import { riepilogoMese, meseIniziale } from '../engine/mese.js';
+import { avvisoMeseScorso, descriviNonSpuntate } from '../engine/buste.js';
 import { nomeMese } from '../engine/calendario.js';
 import { formattaEuro } from '../engine/soldi.js';
 import { Icona } from './icone.js';
@@ -132,6 +133,7 @@ export function Mese() {
       </section></main>`;
   }
   const r = riepilogoMese(stato.libro, stato.ris, chiave, stato.oggi);
+  const fisse = avvisoMeseScorso(stato.libro, stato.ris, stato.oggi);   // SPEC §2.8: solo il mese scorso
   return html`
     <${Testata} chiave=${chiave} />
     <main class="schermata">
@@ -140,6 +142,11 @@ export function Mese() {
         <p>Entrate di ${minuscolo(r.meseEntrate)} · spese di ${minuscolo(r.chiave)}</p>
         <button type="button" aria-label="Mese successivo" disabled=${!r.successivo} onClick=${() => setChiave(r.successivo)}>›</button>
       </nav>
+      ${fisse && html`
+        <p class="avviso-attenzione avviso-fisse">
+          <span>${descriviNonSpuntate(fisse)}</span>
+          <a class="tasto-piccolo" href=${`#buste/${fisse.chiave}`}>Vedi</a>
+        </p>`}
       <${Principale} r=${r} />
       <${Settimane} r=${r} />
       <${Categorie} r=${r} />

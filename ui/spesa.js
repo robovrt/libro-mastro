@@ -5,13 +5,14 @@ import { leggiDati, aggiornaLibro, proteggiDati } from '../dati/archivio.js';
 import { oggiLocale } from '../dati/importazione.js';
 import {
   premiTasto, importoDaTesto, vociFrequenti, contiPersonali, contoPredefinito, mesiDiSpesa, controllaSpesa,
-  creaSpesa, nuovoId, conSpesa, senzaSpesa, quantoResta, ultimeSpese, speseManuali,
+  creaSpesa, nuovoId, conSpesa, senzaSpesa, quantoResta, ultimeSpese,
 } from '../engine/spesa.js';
+import { haModificheManuali } from '../engine/buste.js';
 import { giorniDelMese } from '../engine/calendario.js';
 import { formattaEuro } from '../engine/soldi.js';
 import { condividiBackup, scaricaBackup } from './condivisione.js';
 
-const TASTI = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
+export const TASTI = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
 const dataIt = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
 
 /** Salva la spesa, rilegge e controlla che ci sia (SPEC §2.9). */
@@ -32,14 +33,15 @@ function Resta({ libro, campi }) {
   return html`<p class="sec">${testo} <strong class=${`tnum ${r.resta < 0 ? 'neg' : ''}`}>${formattaEuro(r.resta)}</strong></p>`;
 }
 
-function PrimoBackup({ dati, onFatto, onAnnulla }) {
+/** Backup proposto prima della prima modifica fatta sul telefono (SPEC §2.9, §2.10): spesa o uscita fissa. */
+export function PrimoBackup({ dati, onFatto, onAnnulla, indietro = 'Torna alla spesa' }) {
   const [msg, setMsg] = useState(null);
   const salva = (fn) => async () => {
     try { await fn(dati); onFatto(); } catch (e) { if (e?.name !== 'AbortError') setMsg(e.message); }
   };
   return html`
     <section class="card">
-      <p class="lbl">Prima spesa inserita a mano</p>
+      <p class="lbl">Prima modifica sul telefono</p>
       <p>Prima di scrivere, salva un backup dei dati di adesso. Così, se qualcosa va storto, puoi tornare indietro.</p>
       ${msg && html`<p class="avviso-errore">${msg}</p>`}
       <div class="tasti">
@@ -47,7 +49,7 @@ function PrimoBackup({ dati, onFatto, onAnnulla }) {
         <button type="button" class="tasto secondario" onClick=${salva(scaricaBackup)}>Scarica</button>
       </div>
       <div class="tasti">
-        <button type="button" class="tasto secondario" onClick=${onAnnulla}>Torna alla spesa</button>
+        <button type="button" class="tasto secondario" onClick=${onAnnulla}>${indietro}</button>
         <button type="button" class="tasto secondario" onClick=${onFatto}>Continua senza backup</button>
       </div>
     </section>`;
@@ -114,8 +116,8 @@ export function Spesa({ onRegistrata }) {
       location.hash = '#mese';
     } catch (e) { setErrore(e.message); } finally { setOccupato(false); }
   };
-  // Prima spesa inserita a mano: prima il backup (§2.9).
-  const premiRegistra = () => (speseManuali(libro).length === 0 ? setChiediBackup(true) : registra());
+  // Prima modifica fatta sul telefono (spesa o fissa): prima il backup (§2.9, §2.11).
+  const premiRegistra = () => (haModificheManuali(libro) ? registra() : setChiediBackup(true));
 
   const elimina = async (m) => {
     if (!confirm(`Eliminare la spesa del ${dataIt(m.data)} di ${formattaEuro(m.importo)}?`)) return;

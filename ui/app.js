@@ -6,12 +6,19 @@ import { Icona } from './icone.js';
 import { SCHEDE, NUOVA_SPESA, IMPOSTAZIONI, InArrivo, PaginaImpostazioni } from './schermate.js';
 import { Mese } from './mese.js';
 import { Spesa, eliminaSpesa } from './spesa.js';
+import { Buste } from './buste.js';
 
 const DURATA_ANNULLA = 10_000; // ms, SPEC §2.9
 
 const SCHERMATE = [...SCHEDE, NUOVA_SPESA, IMPOSTAZIONI];
-/** La schermata si legge dall'indirizzo (#mese, #buste, …): così il tasto Indietro del telefono funziona. */
-const daIndirizzo = () => SCHERMATE.find((s) => `#${s.id}` === location.hash)?.id ?? 'mese';
+/**
+ * La schermata si legge dall'indirizzo (#mese, #buste, …): così il tasto Indietro del telefono funziona.
+ * #buste/AAAA-MM apre Buste e fisse su un mese preciso (SPEC §2.10).
+ */
+const daIndirizzo = () => {
+  const [nome, mese] = location.hash.slice(1).split('/');
+  return { id: SCHERMATE.find((s) => s.id === nome)?.id ?? 'mese', mese: /^\d{4}-\d{2}$/.test(mese ?? '') ? mese : null };
+};
 
 function Barra({ attiva }) {
   return html`
@@ -50,7 +57,8 @@ function Registrata({ avviso, onAnnulla, onChiudi }) {
 }
 
 function App({ suNuovaVersione }) {
-  const [id, setId] = useState(daIndirizzo());
+  const [indirizzo, setIndirizzo] = useState(daIndirizzo());
+  const { id, mese } = indirizzo;
   const [aggiorna, setAggiorna] = useState(null);
   const [avviso, setAvviso] = useState(null);   // ultima spesa registrata, per "Annulla"
   const [giro, setGiro] = useState(0);          // cambia per far rileggere i dati al Mese
@@ -63,7 +71,7 @@ function App({ suNuovaVersione }) {
     } catch (e) { alert(`Annulla non riuscito: ${e.message}`); }
   };
   useEffect(() => {
-    const cambia = () => { setId(daIndirizzo()); window.scrollTo(0, 0); };
+    const cambia = () => { setIndirizzo(daIndirizzo()); window.scrollTo(0, 0); };
     addEventListener('hashchange', cambia);
     suNuovaVersione?.((fn) => setAggiorna(() => fn));
     return () => removeEventListener('hashchange', cambia);
@@ -76,7 +84,8 @@ function App({ suNuovaVersione }) {
           <h1>${schermata.titolo}</h1>
           ${id !== 'impostazioni' && html`<a class="tasto-icona" href="#impostazioni" aria-label="Impostazioni">${Icona.impostazioni()}</a>`}
         </header>
-        ${id === 'spesa' ? html`<${Spesa} onRegistrata=${setAvviso} />` : html`
+        ${id === 'spesa' ? html`<${Spesa} onRegistrata=${setAvviso} />`
+          : id === 'buste' ? html`<${Buste} key=${mese ?? 'oggi'} chiaveIniziale=${mese} />` : html`
         <main class="schermata">
           ${id === 'impostazioni' ? html`<${PaginaImpostazioni} />` : html`<${InArrivo} scheda=${schermata} />`}
         </main>`}`}
