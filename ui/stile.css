@@ -1,0 +1,120 @@
+/* Libro Mastro: stile unico, tema chiaro e scuro (attributo data-tema su <html>, vedi ui/tema.js). */
+
+/* Font incluso nell'app (funziona senza rete). Inter, licenza SIL OFL 1.1: font/LICENSE-inter.txt */
+@font-face {
+  font-family: "Inter";
+  src: url("../font/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root, [data-tema="scuro"] {
+  color-scheme: dark;
+  --sfondo: #000000;
+  --card: #161b24;
+  --card-bordo: #222a37;
+  --testo: #e8ecf2;
+  --testo-2: #8b97a9;
+  --barra: #0b0e14;
+  --neg: #fb923c;
+  --pos: #34d399;
+  --blu: #3b82f6;
+  --blu-chiaro: #93c5fd;
+  --su-blu: #ffffff;
+  --avviso: #fbbf24;
+}
+[data-tema="chiaro"] {
+  color-scheme: light;
+  --sfondo: #f4f5f7;
+  --card: #ffffff;
+  --card-bordo: #e2e5ea;
+  --testo: #111827;
+  --testo-2: #5b6576;
+  --barra: #ffffff;
+  --neg: #c2410c;
+  --pos: #047857;
+  --blu: #2563eb;
+  --blu-chiaro: #1d4ed8;
+  --su-blu: #ffffff;
+  --avviso: #b45309;
+}
+:root { --raggio: 20px; --veloce: 160ms; --alt-barra: 72px; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--sfondo); color: var(--testo); min-height: 100%; }
+body {
+  font-family: "Inter", system-ui, Roboto, -apple-system, "Segoe UI", sans-serif;
+  font-size: 17px; line-height: 1.4; overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: inherit; text-decoration: none; }
+.tnum { font-variant-numeric: tabular-nums; }
+.avvio { padding: 40px; color: var(--testo-2); }
+.sec { font-size: 14px; color: var(--testo-2); }
+.pos { color: var(--pos); } .neg { color: var(--neg); }
+
+/* ---------- impaginazione ---------- */
+.app { max-width: 560px; margin: 0 auto; min-height: 100dvh; }
+.testata {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(14px + env(safe-area-inset-top)) 18px 10px;
+}
+.testata h1 { font-size: 24px; font-weight: 650; letter-spacing: -0.01em; }
+.schermata {
+  display: grid; gap: 14px;
+  padding: 4px 14px calc(var(--alt-barra) + 28px + env(safe-area-inset-bottom));
+}
+.card { background: var(--card); border: 1px solid var(--card-bordo); border-radius: var(--raggio); padding: 16px 18px; display: grid; gap: 10px; }
+.lbl { font-size: 12px; color: var(--testo-2); text-transform: uppercase; letter-spacing: .1em; font-weight: 600; }
+.riga { display: flex; justify-content: space-between; gap: 12px; }
+.in-arrivo p:not(.lbl):not(.sec) { font-size: 19px; }
+
+/* ---------- icone ---------- */
+.icona { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tasto-icona {
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+  color: var(--testo-2); background: var(--card); border: 1px solid var(--card-bordo);
+}
+
+/* ---------- scelte (tema) ---------- */
+.scelte { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 6px; background: var(--sfondo); border-radius: 14px; padding: 4px; }
+.scelte button {
+  min-height: 48px; border: 0; border-radius: 11px; background: transparent; color: var(--testo-2);
+  font-size: 15px; font-weight: 500; transition: background var(--veloce), color var(--veloce);
+}
+.scelte button.attiva { background: var(--card); color: var(--testo); box-shadow: 0 0 0 1px var(--card-bordo); font-weight: 600; }
+
+/* ---------- barra in basso ---------- */
+.barra {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
+  max-width: 560px; margin: 0 auto;
+  height: calc(var(--alt-barra) + env(safe-area-inset-bottom));
+  padding: 0 6px env(safe-area-inset-bottom);
+  background: var(--barra); border-top: 1px solid var(--card-bordo);
+}
+.scheda {
+  display: grid; justify-items: center; gap: 2px; padding: 10px 0 10px;
+  color: var(--testo-2); font-size: 12px; font-weight: 500; transition: color var(--veloce);
+}
+.scheda.attiva { color: var(--blu-chiaro); font-weight: 650; }
+.scheda .tondo { display: grid; place-items: center; width: 32px; height: 28px; }
+.scheda.centrale .tondo {
+  width: 56px; height: 56px; margin-top: -26px; border-radius: 50%;
+  background: var(--blu); color: var(--su-blu); box-shadow: 0 4px 14px rgb(0 0 0 / .3);
+}
+.scheda.centrale .icona { width: 28px; height: 28px; stroke-width: 2.2; }
+.scheda.centrale.attiva .tondo { box-shadow: 0 0 0 3px var(--sfondo), 0 0 0 5px var(--blu); }
+
+/* ---------- avviso versione nuova ---------- */
+.nuova-versione {
+  position: fixed; left: 12px; right: 12px; z-index: 11; max-width: 536px; margin: 0 auto;
+  bottom: calc(var(--alt-barra) + 14px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 12px 12px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--blu);
+}
+.nuova-versione button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--blu); color: var(--su-blu); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
