@@ -8,6 +8,7 @@ import { Mese } from './mese.js';
 import { Spesa, eliminaSpesa } from './spesa.js';
 import { Buste } from './buste.js';
 import { Movimenti, ModificaMovimento } from './movimenti.js';
+import { testoErrore, GENERICO } from '../engine/errori.js';
 
 const DURATA_ANNULLA = 10_000; // ms, SPEC §2.9
 
@@ -72,7 +73,7 @@ function App({ suNuovaVersione }) {
     try {
       await eliminaSpesa(a.id);
       setGiro((g) => g + 1);
-    } catch (e) { alert(`Annulla non riuscito: ${e.message}`); }
+    } catch (e) { alert(`Annulla non riuscito. ${testoErrore(e) ?? GENERICO}`); }
   };
   useEffect(() => {
     const cambia = () => { setIndirizzo(daIndirizzo()); window.scrollTo(0, 0); };

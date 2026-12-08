@@ -4,6 +4,7 @@ import { leggiCartella, analizza } from '../excel/confronto.js';
 import { sha256, improntaLibro } from './impronta.js';
 import { fisseModificate } from '../engine/buste.js';
 import { stessoMovimento, movimentiModificati, eliminatiDelFile } from '../engine/movimenti.js';
+import { Errore } from '../engine/errori.js';
 
 /** Data di oggi sul telefono, "AAAA-MM-GG" (ora locale). */
 export function oggiLocale(d = new Date()) {
@@ -20,12 +21,12 @@ const eZip = (b) => b.length > 4 && b[0] === 0x50 && b[1] === 0x4b;
  */
 export async function preparaImport(dati, { nomeFile, oggi = oggiLocale(), meseCorrente = oggi.slice(0, 7) }) {
   const bytes = dati instanceof Uint8Array ? dati : new Uint8Array(dati);
-  if (!eZip(bytes)) throw new Error('Il file scelto non è un file Excel (.xlsx).');
+  if (!eZip(bytes)) throw new Errore('Il file scelto non è un file Excel (.xlsx).');
   let wb;
   try {
     wb = leggiCartella(bytes);
   } catch {
-    throw new Error('Il file scelto non è un file Excel leggibile (.xlsx).');
+    throw new Errore('Il file scelto non è un file Excel leggibile (.xlsx).');
   }
   const { libro, riepilogo, esito, totali } = analizza(wb, { meseCorrente });
   const file = await sha256(bytes);
@@ -123,7 +124,7 @@ export function testoConfermaPerdite({ spese, movimenti, fisse }) {
 export function controllaSostituzione(attuale, nuovo, { confermato = false } = {}) {
   const perse = perditeSostituzione(attuale, nuovo);
   if (perse.numero > 0 && confermato !== true) {
-    throw new Error(`Salvataggio fermato: sul telefono ${perse.numero === 1 ? 'c\'è' : 'ci sono'} ${descriviPerdite(perse)} che non ${perse.numero === 1 ? 'è' : 'sono'} nei dati nuovi. Conferma prima di cancellarle. Nessun dato è stato cambiato.`);
+    throw new Errore(`Salvataggio fermato: sul telefono ${perse.numero === 1 ? 'c\'è' : 'ci sono'} ${descriviPerdite(perse)} che non ${perse.numero === 1 ? 'è' : 'sono'} nei dati nuovi. Conferma prima di cancellarle. Nessun dato è stato cambiato.`);
   }
   return perse;
 }

@@ -4,6 +4,7 @@ import { mesiGriglia, periodiDelLibro, meseDi } from './calendario.js';
 import { somma } from './soldi.js';
 import { MANUALE, controllaSpesa } from './spesa.js';
 import { SENZA_CATEGORIA } from './mese.js';
+import { Errore } from './errori.js';
 
 export { SENZA_CATEGORIA };
 
@@ -94,7 +95,7 @@ export function elencoMovimenti(libro, mese, { filtro = 'tutti', cerca = '', cat
 
 function trova(libro, id) {
   const m = libro.movimenti.find((x) => x.id === id);
-  if (!m) throw new Error('Movimento non trovato: forse è già stato eliminato.');
+  if (!m) throw new Errore('Movimento non trovato: forse è già stato eliminato.');
   return m;
 }
 
@@ -111,7 +112,7 @@ export const stessoMovimento = (a, b) => [...CAMPI, 'quota'].every((k) => (a?.[k
 export function conMovimentoModificato(libro, id, campi, oggi) {
   const originale = trova(libro, id);
   const errori = controllaSpesa(libro, campi, { rimborsi: true, originale });
-  if (errori.length) throw new Error(errori.join(' '));
+  if (errori.length) throw new Errore(errori.join(' '));
   const nuovo = { ...originale };
   for (const k of CAMPI) nuovo[k] = k === 'nota' ? String(campi.nota ?? '').trim() : campi[k] ?? null;
   if (stessoMovimento(nuovo, originale)) return libro;

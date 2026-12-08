@@ -10,7 +10,8 @@ import {
 import { haModificheManuali } from '../engine/buste.js';
 import { giorniDelMese } from '../engine/calendario.js';
 import { formattaEuro, inEuro } from '../engine/soldi.js';
-import { condividiBackup, scaricaBackup } from './condivisione.js';
+import { condividiBackup, scaricaBackup, useBackupPronto } from './condivisione.js';
+import { Errore, testoErrore, GENERICO } from '../engine/errori.js';
 
 export const TASTI = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
 export const dataIt = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
@@ -19,7 +20,7 @@ export const dataIt = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5
 export async function registraSpesa(movimento) {
   await aggiornaLibro((l) => conSpesa(l, movimento));
   const { libro } = await leggiDati();
-  if (!libro?.movimenti.some((m) => m.id === movimento.id)) throw new Error('Dopo il salvataggio la spesa non risulta: riprova.');
+  if (!libro?.movimenti.some((m) => m.id === movimento.id)) throw new Errore('Dopo il salvataggio la spesa non risulta: riprova.');
   await proteggiDati();
 }
 
@@ -35,18 +36,22 @@ function Resta({ libro, campi }) {
 
 /** Backup proposto prima della prima modifica fatta sul telefono (SPEC §2.9, §2.10): spesa o uscita fissa. */
 export function PrimoBackup({ dati, onFatto, onAnnulla, indietro = 'Torna alla spesa' }) {
-  const [msg, setMsg] = useState(null);
-  const salva = (fn) => async () => {
-    try { await fn(dati); onFatto(); } catch (e) { if (e?.name !== 'AbortError') setMsg(e.message); }
+  const pronto = useBackupPronto(dati);   // preparato subito: Condividi parte direttamente dal tocco (§6.1)
+  const [esito, setEsito] = useState(null);
+  // Condiviso o scaricato: si continua. Altrimenti il messaggio (es. "tocca Scarica") resta sopra i tasti.
+  const mostra = (r) => { if (r?.salvato) onFatto(); else setEsito(r); };
+  const condividi = () => {
+    setEsito(null);
+    condividiBackup(pronto).then(mostra, () => setEsito({ testo: GENERICO, tipo: 'errore' }));
   };
   return html`
     <section class="card">
       <p class="lbl">Prima modifica sul telefono</p>
       <p>Prima di scrivere, salva un backup dei dati di adesso. Così, se qualcosa va storto, puoi tornare indietro.</p>
-      ${msg && html`<p class="avviso-errore">${msg}</p>`}
+      ${esito && html`<p class=${esito.tipo === 'attenzione' ? 'avviso-attenzione' : 'avviso-errore'} role="status">${esito.testo}</p>`}
       <div class="tasti">
-        <button type="button" class="tasto" onClick=${salva(condividiBackup)}>Condividi</button>
-        <button type="button" class="tasto secondario" onClick=${salva(scaricaBackup)}>Scarica</button>
+        <button type="button" class="tasto" disabled=${!pronto} onClick=${condividi}>Condividi</button>
+        <button type="button" class="tasto secondario" disabled=${!pronto} onClick=${() => mostra(scaricaBackup(pronto))}>Scarica</button>
       </div>
       <div class="tasti">
         <button type="button" class="tasto secondario" onClick=${onAnnulla}>${indietro}</button>
@@ -177,7 +182,7 @@ export function Spesa({ onRegistrata }) {
   const [inAttesa, setInAttesa] = useState(null);   // campi in attesa della scelta sul backup (prima modifica)
   const [occupato, setOccupato] = useState(false);
 
-  const carica = () => leggiDati().then(setDati, (e) => setErrore(e.message));
+  const carica = () => leggiDati().then(setDati, (e) => setErrore(testoErrore(e)));
   useEffect(() => { carica(); }, []);
 
   if (!dati) return html`<main class="schermata"><p class="sec">${errore ?? 'Caricamento…'}</p></main>`;
@@ -198,7 +203,7 @@ export function Spesa({ onRegistrata }) {
       const nome = libro.vociVariabili.find((v) => v.id === m.voce)?.nome ?? '';
       onRegistrata?.({ id: m.id, testo: `Registrata: ${nome} ${formattaEuro(m.importo)}` });
       location.hash = '#mese';
-    } catch (e) { setErrore(e.message); } finally { setOccupato(false); }
+    } catch (e) { setErrore(testoErrore(e)); } finally { setOccupato(false); }
   };
   // Prima modifica fatta sul telefono (spesa, movimento o fissa): prima il backup (§2.9, §2.11).
   const premiRegistra = (campi) => (haModificheManuali(libro) ? registra(campi) : setInAttesa(campi));
@@ -206,7 +211,7 @@ export function Spesa({ onRegistrata }) {
   const elimina = async (m) => {
     if (!confirm(`Eliminare la spesa del ${dataIt(m.data)} di ${formattaEuro(m.importo)}?`)) return;
     setOccupato(true); setErrore(null);
-    try { await eliminaSpesa(m.id); await carica(); } catch (e) { setErrore(e.message); } finally { setOccupato(false); }
+    try { await eliminaSpesa(m.id); await carica(); } catch (e) { setErrore(testoErrore(e)); } finally { setOccupato(false); }
   };
 
   // Il modulo resta montato (nascosto) mentre si sceglie il backup: così i campi scritti non si perdono.

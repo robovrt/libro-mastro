@@ -10,6 +10,7 @@ import { premiTasto, importoDaTesto } from '../engine/spesa.js';
 import { nomeMese } from '../engine/calendario.js';
 import { formattaEuro as euro } from '../engine/soldi.js';
 import { PrimoBackup, TASTI } from './spesa.js';
+import { Errore, testoErrore, GENERICO } from '../engine/errori.js';
 
 const minuscolo = (ym) => nomeMese(ym).toLowerCase();
 
@@ -86,7 +87,7 @@ export function Buste({ chiaveIniziale }) {
     const ris = calcolaLibro(dati.libro), oggi = oggiLocale();
     setStato({ dati, libro: dati.libro, ris, oggi });
     setChiave((c) => c ?? (ris.periodi.some((p) => p.chiave === chiaveIniziale) ? chiaveIniziale : meseIniziale(ris, oggi)));
-  }).catch((e) => setStato({ errore: e.message }));
+  }).catch((e) => setStato({ errore: testoErrore(e) ?? GENERICO }));
   useEffect(() => { carica(); }, []);
 
   if (stato.caricamento) return html`<main class="schermata"><p class="sec">Caricamento…</p></main>`;
@@ -109,12 +110,12 @@ export function Buste({ chiaveIniziale }) {
       const atteso = await aggiornaLibro(trasforma);
       const { libro: riletto } = await leggiDati();
       if (JSON.stringify(riletto?.periodi?.[chiave]) !== JSON.stringify(atteso.periodi[chiave])) {
-        throw new Error('Dopo il salvataggio la modifica non risulta: riprova.');
+        throw new Errore('Dopo il salvataggio la modifica non risulta: riprova.');
       }
       await proteggiDati();
       setModifica(null);
       await carica();
-    } catch (e) { setErrore(e.message); await carica(); } finally { setOccupato(false); }
+    } catch (e) { setErrore(testoErrore(e)); await carica(); } finally { setOccupato(false); }
   };
   // Prima modifica fatta sul telefono: prima il backup (§2.10, §2.11).
   const chiedi = (trasforma) => (haModificheManuali(libro) ? salva(trasforma) : setInAttesa(() => trasforma));

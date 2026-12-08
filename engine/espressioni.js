@@ -1,5 +1,6 @@
 // Espressioni "scritte a mano" nelle celle Excel, es. =14+9+30, =48.5-6.25, =45.25/2 (esempi inventati).
 // Sono ammessi solo numeri e + - * / (niente riferimenti a celle).
+import { Errore } from './errori.js';
 
 const NUMERO = String.raw`\d+(?:[.,]\d+)?`;
 const SOLO_SOMME = new RegExp(String.raw`^\s*[-+]?\s*${NUMERO}(\s*[-+]\s*${NUMERO})*\s*$`);
@@ -27,7 +28,7 @@ export function addendi(formula) {
 /** Calcola un'espressione letterale (precedenza di * e / rispettata). */
 export function valuta(formula) {
   const testo = pulisci(formula).replace(/\s+/g, '');
-  if (!LETTERALE.test(testo)) throw new Error(`Espressione non valida: ${formula}`);
+  if (!LETTERALE.test(testo)) throw new Errore(`Espressione non valida: ${formula}`);
   const token = testo.match(new RegExp(String.raw`${NUMERO}|[-+*/]`, 'g'));
   // Segno unario iniziale o dopo un operatore
   const termini = [];

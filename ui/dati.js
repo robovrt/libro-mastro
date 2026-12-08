@@ -4,7 +4,8 @@ import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { preparaImport, oggiLocale, perditeSostituzione, descriviPerdite, testoConfermaPerdite, controllaSostituzione } from '../dati/importazione.js';
 import { leggiBackup, nomeBackup } from '../dati/salvataggio.js';
 import { leggiDati, salvaDati, proteggiDati, datiProtetti } from '../dati/archivio.js';
-import { condividiBackup, scaricaBackup } from './condivisione.js';
+import { condividiBackup, scaricaBackup, useBackupPronto } from './condivisione.js';
+import { Errore, testoErrore, GENERICO } from '../engine/errori.js';
 import { improntaLibro, breve } from '../dati/impronta.js';
 import { nomeMese } from '../engine/calendario.js';
 
@@ -27,7 +28,7 @@ async function salvaEVerifica(dati, attesa, { confermato }) {
   controllaSostituzione((await leggiDati()).libro, dati.libro, { confermato });
   await salvaDati(dati);
   const s = await statoSalvato();
-  if (s.impronta !== attesa) throw new Error('Dopo il salvataggio i dati riletti non corrispondono. Riprova; se succede ancora non usare questi dati.');
+  if (s.impronta !== attesa) throw new Errore('Dopo il salvataggio i dati riletti non corrispondono. Riprova; se succede ancora non usare questi dati.');
   await proteggiDati();
   return { ...s, protetti: await datiProtetti() };
 }
@@ -36,9 +37,11 @@ function Impronta({ nome, valore }) {
   return html`<div class="riga"><span>${nome}</span><span class="tnum impronta">${breve(valore)}</span></div>`;
 }
 
+/** msg: { testo, errore?: true, tipo?: 'ok' | 'attenzione' } */
 function Messaggio({ msg }) {
-  if (!msg) return null;
-  return html`<p class=${msg.errore ? 'avviso-errore' : 'avviso-ok'} role="status">${msg.testo}</p>`;
+  if (!msg?.testo) return null;
+  const classe = msg.errore ? 'avviso-errore' : msg.tipo === 'attenzione' ? 'avviso-attenzione' : 'avviso-ok';
+  return html`<p class=${classe} role="status">${msg.testo}</p>`;
 }
 
 /** Avviso del §2.11: spese inserite a mano e modifiche alle fisse che verrebbero cancellate, backup e spunta di conferma. */
@@ -123,13 +126,15 @@ export function Dati() {
   const [confermato, setConfermato] = useState(false); // spunta "cancella le spese inserite a mano" (§2.9)
   const sceltaExcel = useRef(null), sceltaBackup = useRef(null);
 
-  useEffect(() => { statoSalvato().then(setStato, (e) => setMsg({ errore: true, testo: e.message })); }, []);
+  useEffect(() => { statoSalvato().then(setStato, (e) => setMsg({ errore: true, testo: testoErrore(e) })); }, []);
+  const pronto = useBackupPronto(stato); // backup preparato in anticipo: Condividi parte subito dal tocco (§6.1)
 
-  /** Esegue un'azione mostrando l'esito; gli errori diventano un messaggio, i dati restano come sono. */
+  /** Esegue un'azione mostrando l'esito; gli errori diventano un messaggio italiano, i dati restano come sono. */
   const esegui = async (azione) => {
     setOccupato(true); setMsg(null);
     try { await azione(); } catch (e) {
-      if (e?.name !== 'AbortError') setMsg({ errore: true, testo: e?.message || String(e) });
+      const testo = testoErrore(e);
+      if (testo) setMsg({ errore: true, testo });
     } finally { setOccupato(false); }
   };
 
@@ -162,9 +167,13 @@ export function Dati() {
     setMsg({ testo: `Backup ripristinato e riletto: impronta dei dati uguale (${breve(nuovo.impronta)}).` });
   });
 
-  /** Condividi → OneDrive, oppure Scarica → Download (ui/condivisione.js). */
-  const condividi = () => esegui(async () => setMsg({ testo: await condividiBackup(stato) }));
-  const scarica = () => esegui(async () => setMsg({ testo: await scaricaBackup(stato) }));
+  /** Condividi → OneDrive (navigator.share subito, nel tocco), oppure Scarica → Download (ui/condivisione.js). */
+  const condividi = () => {
+    const richiesta = condividiBackup(pronto);
+    setOccupato(true); setMsg(null);
+    richiesta.then(setMsg, (e) => setMsg({ errore: true, testo: testoErrore(e) ?? GENERICO })).finally(() => setOccupato(false));
+  };
+  const scarica = () => { setMsg(scaricaBackup(pronto)); };
 
   const libro = stato?.libro;
   return html`
@@ -192,8 +201,8 @@ export function Dati() {
       ${libro && html`
         <p class="lbl spazio">Backup</p>
         <div class="tasti">
-          <button type="button" class="tasto" disabled=${occupato} onClick=${condividi}>Condividi</button>
-          <button type="button" class="tasto secondario" disabled=${occupato} onClick=${scarica}>Scarica</button>
+          <button type="button" class="tasto" disabled=${occupato || !pronto} onClick=${condividi}>Condividi</button>
+          <button type="button" class="tasto secondario" disabled=${occupato || !pronto} onClick=${scarica}>Scarica</button>
         </div>
         <p class="sec">Condividi → OneDrive → cartella "Backup Libro Mastro" (non nella cartella del codice). Scarica → cartella Download del telefono. Il nome sarà ${nomeBackup(oggiLocale())}.</p>`}
       <button type="button" class="tasto secondario" disabled=${occupato} onClick=${() => sceltaBackup.current.click()}>Ripristina un backup</button>

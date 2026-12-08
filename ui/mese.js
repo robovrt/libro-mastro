@@ -9,6 +9,7 @@ import { avvisoMeseScorso, descriviNonSpuntate } from '../engine/buste.js';
 import { nomeMese } from '../engine/calendario.js';
 import { formattaEuro } from '../engine/soldi.js';
 import { Icona } from './icone.js';
+import { testoErrore, GENERICO } from '../engine/errori.js';
 
 const euro = (m) => formattaEuro(m);
 const segno = (m) => (m < 0 ? 'neg' : '');
@@ -119,7 +120,7 @@ export function Mese() {
       const ris = calcolaLibro(libro), oggi = oggiLocale();
       setStato({ libro, ris, oggi });
       setChiave(meseIniziale(ris, oggi));
-    }).catch((e) => setStato({ errore: e.message }));
+    }).catch((e) => setStato({ errore: testoErrore(e) ?? GENERICO }));
   }, []);
 
   if (stato.caricamento) return html`<${Testata} /><main class="schermata"><p class="sec">Caricamento…</p></main>`;

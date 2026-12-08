@@ -3,6 +3,7 @@
 import { calcolaLibro } from './cashflow.js';
 import { periodiDelLibro, meseDi, giorniDelMese, nomeMese } from './calendario.js';
 import { UNITA } from './soldi.js';
+import { Errore } from './errori.js';
 
 const MAX_INTERE = 7;
 const MAX_DECIMALI = 2;
@@ -93,7 +94,7 @@ export function controllaSpesa(libro, { importo, voce, conto, data }, { rimborsi
 /** Movimento da salvare (SPEC §2.9; con `rimborsi` anche negativo, §2.12). La categoria non si salva: viene dalla voce. */
 export function creaSpesa(libro, campi, { id, rimborsi = false }) {
   const errori = controllaSpesa(libro, campi, { rimborsi });
-  if (errori.length) throw new Error(errori.join(' '));
+  if (errori.length) throw new Errore(errori.join(' '));
   const { data, voce, importo, conto, nota = '' } = campi;
   return { id, data, voce, importo, conto, nota: nota.trim(), origine: MANUALE, rif: null };
 }
@@ -105,8 +106,8 @@ export const conSpesa = (libro, movimento) => ({ ...libro, movimenti: [...libro.
 
 export function senzaSpesa(libro, id) {
   const m = libro.movimenti.find((x) => x.id === id);
-  if (!m) throw new Error('Spesa non trovata: forse è già stata eliminata.');
-  if (m.origine !== MANUALE) throw new Error('Qui si possono eliminare solo le spese inserite a mano.');
+  if (!m) throw new Errore('Spesa non trovata: forse è già stata eliminata.');
+  if (m.origine !== MANUALE) throw new Errore('Qui si possono eliminare solo le spese inserite a mano.');
   return { ...libro, movimenti: libro.movimenti.filter((x) => x.id !== id) };
 }
 

@@ -2,6 +2,7 @@
 // Riceve una cartella di lavoro già letta da SheetJS (XLSX.read(..., { cellFormula: true, cellDates: true })).
 import { addendi, eLetterale, valuta } from '../engine/espressioni.js';
 import { daEuro } from '../engine/soldi.js';
+import { Errore } from '../engine/errori.js';
 import { periodiDelLibro, mesiGriglia, giorniDelMese } from '../engine/calendario.js';
 import {
   CASH_FLOW, SPESE_VARIABILI, TABELLE, CF, ETICHETTE_CF, RIGHE_ENTRATE, RIGHE_PATRIMONIO, RIGHE_INVESTIMENTI,
@@ -48,14 +49,14 @@ function leggiImporti(cella) {
 export function importaLibro(wb) {
   const avvisi = [];
   const cf = wb.Sheets[CASH_FLOW], sv = wb.Sheets[SPESE_VARIABILI], tab = wb.Sheets[TABELLE];
-  if (!cf || !sv) throw new Error(`Il file non contiene i fogli "${CASH_FLOW}" e "${SPESE_VARIABILI}".`);
+  if (!cf || !sv) throw new Errore(`Il file non contiene i fogli "${CASH_FLOW}" e "${SPESE_VARIABILI}".`);
   for (const [riga, inizio] of Object.entries(ETICHETTE_CF)) {
     if (!testo(cf[`B${riga}`]).startsWith(inizio)) {
-      throw new Error(`Struttura non riconosciuta: in "${CASH_FLOW}" B${riga} mi aspettavo "${inizio}…", trovato "${testo(cf[`B${riga}`])}".`);
+      throw new Errore(`Struttura non riconosciuta: in "${CASH_FLOW}" B${riga} mi aspettavo "${inizio}…", trovato "${testo(cf[`B${riga}`])}".`);
     }
   }
   const primoGiorno = dataDaCella(sv.E3);
-  if (!primoGiorno || !primoGiorno.endsWith('-01-01')) throw new Error(`"${SPESE_VARIABILI}"!E3 deve essere il 1° gennaio.`);
+  if (!primoGiorno || !primoGiorno.endsWith('-01-01')) throw new Errore(`"${SPESE_VARIABILI}"!E3 deve essere il 1° gennaio.`);
   const anno = Number(primoGiorno.slice(0, 4));
   const periodi = periodiDelLibro(anno);
   const griglia = colonneGriglia(anno);

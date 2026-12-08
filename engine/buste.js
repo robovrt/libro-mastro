@@ -4,6 +4,7 @@ import { periodiDelLibro, meseDi, aggiungiMesi, nomeMese } from './calendario.js
 import { somma, formattaEuro } from './soldi.js';
 import { speseManuali } from './spesa.js';
 import { movimentiModificati, eliminatiDelFile } from './movimenti.js';
+import { Errore } from './errori.js';
 
 const MAX_IMPORTO = 10_000_000 * 1000; // 7 cifre intere, come il tastierino
 
@@ -78,13 +79,13 @@ export function eBusta(libro, chiave, idFissa) {
 }
 
 function controllaImporto(importo) {
-  if (!Number.isInteger(importo) || importo < 0 || importo >= MAX_IMPORTO) throw new Error('Scrivi un importo uguale o maggiore di zero.');
+  if (!Number.isInteger(importo) || importo < 0 || importo >= MAX_IMPORTO) throw new Errore('Scrivi un importo uguale o maggiore di zero.');
 }
 
 /** Cambia una fissa del periodo e la segna come modificata oggi (§2.10). */
 function modificaFissa(libro, chiave, idFissa, oggi, cambia) {
-  if (!libro.vociFisse.some((v) => v.id === idFissa)) throw new Error('Uscita fissa non trovata.');
-  if (!periodiDelLibro(libro.anno).some((p) => p.chiave === chiave)) throw new Error('Il mese non è nel libro.');
+  if (!libro.vociFisse.some((v) => v.id === idFissa)) throw new Errore('Uscita fissa non trovata.');
+  if (!periodiDelLibro(libro.anno).some((p) => p.chiave === chiave)) throw new Errore('Il mese non è nel libro.');
   const per = libro.periodi?.[chiave] ?? {};
   const f = { eseguita: false, ...(per.fisse?.[idFissa] ?? {}) };
   cambia(f);
@@ -99,14 +100,14 @@ export const conSpunta = (libro, chiave, idFissa, eseguita, oggi) =>
 /** Importo del mese di una fissa (non busta): come riscrivere la cella con un numero, l'espressione si cancella. */
 export function conImporto(libro, chiave, idFissa, importo, oggi) {
   controllaImporto(importo);
-  if (eBusta(libro, chiave, idFissa)) throw new Error('Questa è una busta: cambia il budget del mese.');
+  if (eBusta(libro, chiave, idFissa)) throw new Errore('Questa è una busta: cambia il budget del mese.');
   return modificaFissa(libro, chiave, idFissa, oggi, (f) => { f.importo = importo; delete f.espressione; });
 }
 
 /** Budget del mese di una busta. */
 export function conBudget(libro, chiave, idFissa, budget, oggi) {
   controllaImporto(budget);
-  if (!eBusta(libro, chiave, idFissa)) throw new Error('Questa uscita fissa non è una busta in questo mese.');
+  if (!eBusta(libro, chiave, idFissa)) throw new Errore('Questa uscita fissa non è una busta in questo mese.');
   return modificaFissa(libro, chiave, idFissa, oggi, (f) => { f.budget = budget; });
 }
 

@@ -1,5 +1,6 @@
 // Archivio dei dati sul telefono (IndexedDB, SPEC §3). Nessun server: i dati non escono mai da qui.
 // Libro e modello Excel si scrivono insieme in una sola operazione: o tutto o niente.
+import { Errore } from '../engine/errori.js';
 
 const NOME_DB = 'libro-mastro';
 const VERSIONE_DB = 1;
@@ -13,14 +14,14 @@ const attesa = (richiesta) => new Promise((ok, ko) => {
 const fine = (tx) => new Promise((ok, ko) => {
   tx.oncomplete = () => ok();
   tx.onerror = () => ko(tx.error);
-  tx.onabort = () => ko(tx.error ?? new Error('Salvataggio annullato.'));
+  tx.onabort = () => ko(tx.error ?? new Errore('Salvataggio annullato.'));
 });
 
 let aperto = null;
 
 /** Apre (o crea) l'archivio. */
 export function apriArchivio(idb = globalThis.indexedDB) {
-  if (!idb) return Promise.reject(new Error('Questo browser non può salvare dati sul telefono (IndexedDB assente).'));
+  if (!idb) return Promise.reject(new Errore('Questo browser non può salvare dati sul telefono (IndexedDB assente).'));
   aperto ??= new Promise((ok, ko) => {
     const r = idb.open(NOME_DB, VERSIONE_DB);
     r.onupgradeneeded = () => {
@@ -65,7 +66,7 @@ export async function aggiornaLibro(trasforma) {
   const r = st.get('libro');
   r.onsuccess = () => {
     try {
-      if (!r.result) throw new Error('Nessun dato sul telefono: importa prima il file Excel.');
+      if (!r.result) throw new Errore('Nessun dato sul telefono: importa prima il file Excel.');
       nuovo = trasforma(r.result);
       st.put(nuovo, 'libro');
     } catch (e) { errore = e; tx.abort(); }

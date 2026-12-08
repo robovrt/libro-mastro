@@ -10,6 +10,7 @@ import { creaSpesa, nuovoId } from '../engine/spesa.js';
 import { haModificheManuali } from '../engine/buste.js';
 import { nomeMese, meseDi, giornoSettimana } from '../engine/calendario.js';
 import { ModuloSpesa, PrimoBackup, euroConSegno, dataIt } from './spesa.js';
+import { Errore, testoErrore, GENERICO } from '../engine/errori.js';
 
 const GIORNI = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
 const giornoLungo = (iso) => `${GIORNI[giornoSettimana(iso)]} ${Number(iso.slice(8, 10))} ${nomeMese(meseDi(iso)).toLowerCase()}`;
@@ -48,7 +49,7 @@ export function Movimenti({ meseIniziale }) {
       if (!libro) { setStato({ vuoto: true }); return; }
       setStato({ libro });
       setMese(mesiMovimenti(libro).includes(meseIniziale) ? meseIniziale : meseInizialeMovimenti(libro, oggiLocale()));
-    }).catch((e) => setStato({ errore: e.message }));
+    }).catch((e) => setStato({ errore: testoErrore(e) ?? GENERICO }));
   }, []);
 
   if (stato.caricamento) return html`<main class="schermata"><p class="sec">Caricamento…</p></main>`;
@@ -110,7 +111,7 @@ export function ModificaMovimento({ arg }) {
   const [occupato, setOccupato] = useState(false);
   const [inAttesa, setInAttesa] = useState(null);   // azione in attesa della scelta sul backup (prima modifica)
 
-  useEffect(() => { leggiDati().then(setDati, (e) => setErrore(e.message)); }, []);
+  useEffect(() => { leggiDati().then(setDati, (e) => setErrore(testoErrore(e))); }, []);
 
   if (!dati) return html`<main class="schermata"><p class="sec">${errore ?? 'Caricamento…'}</p></main>`;
   const { libro } = dati;
@@ -131,10 +132,10 @@ export function ModificaMovimento({ arg }) {
     try {
       const salvato = await aggiornaLibro(trasforma);
       const { libro: riletto } = await leggiDati();
-      if (!riletto || !controlla(riletto, salvato)) throw new Error('Dopo il salvataggio la modifica non risulta: riprova.');
+      if (!riletto || !controlla(riletto, salvato)) throw new Errore('Dopo il salvataggio la modifica non risulta: riprova.');
       await proteggiDati();
       location.hash = `#movimenti/${mese}`;
-    } catch (e) { setErrore(e.message); } finally { setOccupato(false); }
+    } catch (e) { setErrore(testoErrore(e)); } finally { setOccupato(false); }
   };
   // Prima modifica fatta sul telefono: prima il backup (§2.11, §2.12).
   const chiedi = (azione) => (haModificheManuali(libro) ? salva(azione) : setInAttesa(azione));
@@ -144,12 +145,12 @@ export function ModificaMovimento({ arg }) {
     const mese = meseDi(campi.data);
     if (rimborso) {
       let m;
-      try { m = creaSpesa(libro, campi, { id: nuovoId(), rimborsi: true }); } catch (e) { setErrore(e.message); return; }
+      try { m = creaSpesa(libro, campi, { id: nuovoId(), rimborsi: true }); } catch (e) { setErrore(testoErrore(e)); return; }
       chiedi({ trasforma: (l) => ({ ...l, movimenti: [...l.movimenti, m] }), controlla: uguale(m.id), mese });
       return;
     }
     let prova;
-    try { prova = conMovimentoModificato(libro, originale.id, campi, oggi); } catch (e) { setErrore(e.message); return; }
+    try { prova = conMovimentoModificato(libro, originale.id, campi, oggi); } catch (e) { setErrore(testoErrore(e)); return; }
     if (prova === libro) { location.hash = `#movimenti/${mese}`; return; } // nulla è cambiato: nulla da salvare
     chiedi({ trasforma: (l) => conMovimentoModificato(l, originale.id, campi, oggi), controlla: uguale(originale.id), mese });
   };
