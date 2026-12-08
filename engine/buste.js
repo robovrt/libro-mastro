@@ -3,6 +3,7 @@
 import { periodiDelLibro, meseDi, aggiungiMesi, nomeMese } from './calendario.js';
 import { somma, formattaEuro } from './soldi.js';
 import { speseManuali } from './spesa.js';
+import { movimentiModificati, eliminatiDelFile } from './movimenti.js';
 
 const MAX_IMPORTO = 10_000_000 * 1000; // 7 cifre intere, come il tastierino
 
@@ -115,5 +116,6 @@ export function fisseModificate(libro) {
     Object.entries(p?.fisse ?? {}).filter(([, f]) => f?.modificata).map(([voce, fissa]) => ({ chiave, voce, fissa })));
 }
 
-/** C'è almeno una modifica fatta sul telefono (spesa manuale o fissa modificata)? (§2.11) */
-export const haModificheManuali = (libro) => speseManuali(libro).length > 0 || fisseModificate(libro).length > 0;
+/** C'è almeno una modifica fatta sul telefono (spesa manuale, movimento modificato o eliminato, fissa modificata)? (§2.11) */
+export const haModificheManuali = (libro) => speseManuali(libro).length > 0 || movimentiModificati(libro).length > 0
+  || eliminatiDelFile(libro).length > 0 || fisseModificate(libro).length > 0;

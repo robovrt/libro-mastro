@@ -25,6 +25,17 @@ export function importoDaTesto(testo) {
   return Number(intere || 0) * UNITA + Number(decimali.padEnd(3, '0').slice(0, 3));
 }
 
+/**
+ * Testo del tastierino per un importo già salvato (senza segno): 8400 → "8,40", 20000 → "20".
+ * null se il tastierino non lo può scrivere (3 decimali o più di 7 cifre intere): allora l'importo resta com'è (§2.12).
+ */
+export function testoDaImporto(millesimi) {
+  const a = Math.abs(millesimi);
+  const intere = Math.floor(a / UNITA), resto = a % UNITA;
+  if (resto % 10 !== 0 || String(intere).length > MAX_INTERE) return null;
+  return resto === 0 ? String(intere) : `${intere},${String(resto / 10).padStart(2, '0')}`;
+}
+
 const perOrdine = (a, b) => (a.ordine ?? 0) - (b.ordine ?? 0);
 
 /** Le `n` voci con più movimenti; a parità, l'ordine del file. */
@@ -52,16 +63,26 @@ export function mesiDiSpesa(libro) {
   return { da: p[0].chiave, a: p.at(-1).chiave };
 }
 
-const dataValida = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && giorniDelMese(meseDi(d)).includes(d);
+export const dataValida = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && giorniDelMese(meseDi(d)).includes(d);
 
-/** Elenco dei problemi (vuoto se la spesa si può registrare). */
-export function controllaSpesa(libro, { importo, voce, conto, data }) {
+const LIMITE = 10 ** MAX_INTERE * UNITA; // 7 cifre intere, come il tastierino
+
+/**
+ * Elenco dei problemi (vuoto se la spesa si può registrare).
+ * Opzioni per la schermata Movimenti (§2.12): `rimborsi` ammette importi negativi; `originale` è il movimento che si
+ * modifica: se viene dal file il conto resta il suo ("da assegnare"), e la sua data resta valida anche fuori dal libro.
+ */
+export function controllaSpesa(libro, { importo, voce, conto, data }, { rimborsi = false, originale = null } = {}) {
   const errori = [];
-  if (!Number.isInteger(importo) || importo <= 0) errori.push('Scrivi un importo maggiore di zero.');
+  if (!Number.isInteger(importo) || Math.abs(importo) >= LIMITE || (rimborsi ? importo === 0 : importo <= 0)) {
+    errori.push(rimborsi ? 'Scrivi un importo diverso da zero.' : 'Scrivi un importo maggiore di zero.');
+  }
   if (!libro.vociVariabili.some((v) => v.id === voce)) errori.push('Scegli una voce.');
-  if (!contiPersonali(libro).some((k) => k.id === conto)) errori.push('Scegli un conto.');
+  if (originale && originale.origine !== MANUALE) {
+    if ((conto ?? null) !== (originale.conto ?? null)) errori.push('Il conto dei movimenti del file resta "da assegnare": è già compreso nel saldo di apertura.');
+  } else if (!contiPersonali(libro).some((k) => k.id === conto)) errori.push('Scegli un conto.');
   if (!dataValida(data)) errori.push('La data non è valida.');
-  else {
+  else if (!(originale && data === originale.data)) {
     const { da, a } = mesiDiSpesa(libro);
     const nome = (ym) => `${nomeMese(ym).toLowerCase()} ${ym.slice(0, 4)}`;
     if (meseDi(data) < da || meseDi(data) > a) errori.push(`La data è fuori dal libro: si possono registrare spese da ${nome(da)} a ${nome(a)}.`);
@@ -69,9 +90,9 @@ export function controllaSpesa(libro, { importo, voce, conto, data }) {
   return errori;
 }
 
-/** Movimento da salvare (SPEC §2.9). La categoria non si salva: viene dalla voce. */
-export function creaSpesa(libro, campi, { id }) {
-  const errori = controllaSpesa(libro, campi);
+/** Movimento da salvare (SPEC §2.9; con `rimborsi` anche negativo, §2.12). La categoria non si salva: viene dalla voce. */
+export function creaSpesa(libro, campi, { id, rimborsi = false }) {
+  const errori = controllaSpesa(libro, campi, { rimborsi });
   if (errori.length) throw new Error(errori.join(' '));
   const { data, voce, importo, conto, nota = '' } = campi;
   return { id, data, voce, importo, conto, nota: nota.trim(), origine: MANUALE, rif: null };
@@ -99,7 +120,7 @@ export const ultimeSpese = (libro, n = 5) => speseManuali(libro).slice(-n).rever
 export function quantoResta(libro, { voce, data, importo = 0 }) {
   if (!voce || !dataValida(data)) return null;
   const chiave = meseDi(data);
-  const prova = importo > 0 ? conSpesa(libro, { id: '?', data, voce, importo, conto: null, origine: MANUALE }) : libro;
+  const prova = importo !== 0 ? conSpesa(libro, { id: '?', data, voce, importo, conto: null, origine: MANUALE }) : libro;
   const p = calcolaLibro(prova).periodi.find((x) => x.chiave === chiave);
   if (!p) return null;
   const busta = libro.vociFisse.find((f) => f.bustaDi === voce && p.fisse.find((x) => x.voce === f.id)?.busta);

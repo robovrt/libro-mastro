@@ -3,6 +3,7 @@
 import { leggiCartella, analizza } from '../excel/confronto.js';
 import { sha256, improntaLibro } from './impronta.js';
 import { fisseModificate } from '../engine/buste.js';
+import { stessoMovimento, movimentiModificati, eliminatiDelFile } from '../engine/movimenti.js';
 
 /** Data di oggi sul telefono, "AAAA-MM-GG" (ora locale). */
 export function oggiLocale(d = new Date()) {
@@ -33,15 +34,30 @@ export async function preparaImport(dati, { nomeFile, oggi = oggiLocale(), meseC
   return { libro, modello, riepilogo, esito, totali, impronte: { file, dati: await improntaLibro(libro) } };
 }
 
+/** Il movimento `m` non arriva uguale nei dati nuovi: manca, oppure ha data, voce, importo, conto, quota o nota diversi. */
+const perso = (nuovi) => (m) => !nuovi.has(m.id) || !stessoMovimento(m, nuovi.get(m.id));
+const perId = (libro) => new Map((libro?.movimenti ?? []).map((m) => [m.id, m]));
+
 /**
- * Spese inserite a mano sul telefono che andrebbero perse sostituendo `attuale` con `nuovo` (SPEC §2.9):
- * quelle con origine "manuale" il cui id non c'è nei dati nuovi. Con l'import dell'Excel sono tutte.
+ * Spese inserite a mano sul telefono che andrebbero perse sostituendo `attuale` con `nuovo` (SPEC §2.11):
+ * quelle con origine "manuale" che nei dati nuovi mancano o sono diverse. Con l'import dell'Excel sono tutte.
  * @returns {{ numero: number, dal: string|null, al: string|null }}
  */
 export function spesePerse(attuale, nuovo) {
-  const restano = new Set((nuovo?.movimenti ?? []).map((m) => m.id));
-  const date = (attuale?.movimenti ?? []).filter((m) => m.origine === 'manuale' && !restano.has(m.id)).map((m) => m.data).sort();
+  const date = (attuale?.movimenti ?? []).filter((m) => m.origine === 'manuale').filter(perso(perId(nuovo))).map((m) => m.data).sort();
   return { numero: date.length, dal: date[0] ?? null, al: date.at(-1) ?? null };
+}
+
+/**
+ * Modifiche ai movimenti del file che andrebbero perse (SPEC §2.11): movimenti con `modificata` che nei dati nuovi
+ * mancano o sono diversi, e movimenti eliminati che nei dati nuovi ci sono ancora (tornerebbero).
+ * @returns {{ numero: number }}
+ */
+export function movimentiPersi(attuale, nuovo) {
+  const nuovi = perId(nuovo);
+  const modificati = movimentiModificati(attuale).filter((m) => m.origine !== 'manuale').filter(perso(nuovi));
+  const tornano = eliminatiDelFile(attuale).filter((m) => nuovi.has(m.id));
+  return { numero: modificati.length + tornano.length };
 }
 
 const giorno = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}/${iso.slice(0, 4)}`;
@@ -66,24 +82,37 @@ export function modifichePerse(attuale, nuovo) {
   return { numero: perse.length };
 }
 
-/** Tutto quello che sostituendo i dati andrebbe perso (§2.11): spese manuali e modifiche alle fisse. */
+/** Tutto quello che sostituendo i dati andrebbe perso (§2.11): spese manuali, modifiche ai movimenti e alle fisse. */
 export function perditeSostituzione(attuale, nuovo) {
-  const spese = spesePerse(attuale, nuovo), fisse = modifichePerse(attuale, nuovo);
-  return { numero: spese.numero + fisse.numero, spese, fisse };
+  const spese = spesePerse(attuale, nuovo), movimenti = movimentiPersi(attuale, nuovo), fisse = modifichePerse(attuale, nuovo);
+  return { numero: spese.numero + movimenti.numero + fisse.numero, spese, movimenti, fisse };
 }
 
-const descriviFisse = (n) => `${n} ${n === 1 ? 'modifica' : 'modifiche'} alle uscite fisse`;
+const modifiche = (n, dove) => `${n} ${n === 1 ? 'modifica' : 'modifiche'} ${dove}`;
+/** "a, b e c" */
+const elenca = (parti) => (parti.length > 1 ? `${parti.slice(0, -1).join(', ')} e ${parti.at(-1)}` : parti[0] ?? '');
+const numero = (x) => x?.numero ?? 0;
 
-/** "2 spese inserite a mano (dal 3/5/2030 al 17/5/2030) e 1 modifica alle uscite fisse" (solo le parti che ci sono). */
-export function descriviPerdite({ spese, fisse }) {
-  return [spese.numero && descriviPerse(spese), fisse.numero && descriviFisse(fisse.numero)].filter(Boolean).join(' e ');
+/**
+ * "2 spese inserite a mano (dal 3/5/2030 al 17/5/2030), 1 modifica ai movimenti e 1 modifica alle uscite fisse"
+ * (solo le parti che ci sono).
+ */
+export function descriviPerdite({ spese, movimenti, fisse }) {
+  return elenca([
+    numero(spese) && descriviPerse(spese),
+    numero(movimenti) && modifiche(movimenti.numero, 'ai movimenti'),
+    numero(fisse) && modifiche(fisse.numero, 'alle uscite fisse'),
+  ].filter(Boolean));
 }
 
-/** Testo della spunta di conferma: "cancella le 2 spese inserite a mano e la modifica alle uscite fisse". */
-export function testoConfermaPerdite({ spese, fisse }) {
-  const s = spese.numero === 1 ? 'la spesa inserita a mano' : `le ${spese.numero} spese inserite a mano`;
-  const f = fisse.numero === 1 ? 'la modifica alle uscite fisse' : `le ${fisse.numero} modifiche alle uscite fisse`;
-  return `cancella ${[spese.numero && s, fisse.numero && f].filter(Boolean).join(' e ')}`;
+/** Testo della spunta di conferma: "cancella le 2 spese inserite a mano, la modifica ai movimenti e …". */
+export function testoConfermaPerdite({ spese, movimenti, fisse }) {
+  const parte = (n, uno, molti) => (n === 1 ? uno : `le ${n} ${molti}`);
+  return `cancella ${elenca([
+    numero(spese) && parte(spese.numero, 'la spesa inserita a mano', 'spese inserite a mano'),
+    numero(movimenti) && parte(movimenti.numero, 'la modifica ai movimenti', 'modifiche ai movimenti'),
+    numero(fisse) && parte(fisse.numero, 'la modifica alle uscite fisse', 'modifiche alle uscite fisse'),
+  ].filter(Boolean))}`;
 }
 
 /**
