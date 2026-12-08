@@ -67,17 +67,19 @@ a { color: inherit; text-decoration: none; }
 .pos { color: var(--pos); } .neg { color: var(--neg); }
 
 /* ---------- impaginazione ---------- */
-.app { max-width: 560px; margin: 0 auto; min-height: 100dvh; }
+.app { max-width: 560px; margin: 0 auto; min-height: 100dvh; overflow-x: clip; /* rete di sicurezza: la causa vera è nelle colonne minmax(0, 1fr) */ }
 .testata {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: calc(14px + env(safe-area-inset-top)) 18px 10px;
 }
 .testata h1 { font-family: var(--font-titoli); font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+/* Colonne minmax(0, 1fr): mai più larghe dello schermo, anche con nomi lunghi o importi grandi (una colonna "auto"
+   si allargherebbe fino al testo più lungo e la pagina scorrerebbe di lato). */
 .schermata {
-  display: grid; gap: 14px;
+  display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr);
   padding: 4px 14px calc(var(--alt-barra) + 28px + env(safe-area-inset-bottom));
 }
-.card { background: var(--card); border: 1px solid var(--card-bordo); border-radius: var(--raggio); padding: 16px 18px; display: grid; gap: 10px; }
+.card { background: var(--card); border: 1px solid var(--card-bordo); border-radius: var(--raggio); padding: 16px 18px; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .lbl { font-size: 12px; color: var(--testo-2); text-transform: uppercase; letter-spacing: .1em; font-weight: 600; }
 .riga { display: flex; justify-content: space-between; gap: 12px; }
 .in-arrivo p:not(.lbl):not(.sec) { font-size: 19px; }
@@ -149,7 +151,7 @@ code { font-size: .92em; }
   background: var(--accento); color: var(--su-accento);
 }
 .tasto-piu .icona { width: 26px; height: 26px; stroke-width: 2.2; }
-.naviga-mese { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 6px; margin-top: -4px; }
+.naviga-mese { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 6px; margin-top: -4px; }
 .naviga-mese button {
   width: 48px; height: 40px; border: 1px solid var(--card-bordo); border-radius: 14px;
   background: var(--card); color: var(--testo); font-size: 22px; line-height: 1;
@@ -157,7 +159,7 @@ code { font-size: .92em; }
 .naviga-mese button:disabled { opacity: .35; }
 .naviga-mese p { text-align: center; font-size: 14px; color: var(--testo-2); }
 
-.principale { grid-template-columns: auto 1fr; align-items: center; gap: 18px; }
+.principale { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; }
 .anello { position: relative; width: 118px; height: 118px; }
 .anello svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .anello circle { fill: none; stroke-width: 11; }
@@ -176,17 +178,17 @@ code { font-size: .92em; }
 .badge.attenzione { background: color-mix(in srgb, var(--neg) 14%, transparent); color: var(--neg); }
 
 .grafico {
-  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px;
+  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px;
   height: 120px; margin-top: 22px; align-items: end; border-bottom: 1px solid var(--card-bordo);
 }
 .colonna { position: relative; min-height: 3px; border-radius: 8px 8px 3px 3px; background: var(--accento); }
 .colonna.futura { background: var(--traccia); }
 .colonna .importo { position: absolute; bottom: 100%; left: 0; right: 0; text-align: center; padding-bottom: 2px; font-size: 12px; color: var(--testo-2); }
-.nomi-sett { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; text-align: center; font-size: 12px; font-weight: 600; color: var(--testo-2); }
+.nomi-sett { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; text-align: center; font-size: 12px; font-weight: 600; color: var(--testo-2); }
 .media { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--testo-2); opacity: .85; pointer-events: none; }
 .media span { position: absolute; right: 0; bottom: 2px; font-size: 11px; color: var(--testo-2); background: var(--card); padding: 0 4px; border-radius: 4px; }
 
-.categoria { display: grid; gap: 6px; }
+.categoria { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
 .categoria .riga span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .traccia-barra { height: 8px; border-radius: 4px; background: var(--traccia); overflow: hidden; }
 .traccia-barra div { height: 100%; border-radius: 4px; background: var(--accento); }
@@ -227,9 +229,9 @@ code { font-size: .92em; }
 /* ---------- Buste e fisse (SPEC §2.10, §13) ---------- */
 .avviso-fisse { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .avviso-fisse .tasto-piccolo { display: grid; place-items: center; color: var(--avviso); border-color: var(--avviso); flex: none; }
-.busta, .fissa { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--card-bordo); }
+.busta, .fissa { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--card-bordo); grid-template-columns: minmax(0, 1fr); }
 .busta:first-of-type { border-top: 0; }
-.fissa { grid-template-columns: 1fr auto; align-items: center; }
+.fissa { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .busta .nome, .fissa .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .busta .riga { align-items: center; }
 .busta .riga .nome { font-weight: 600; }
