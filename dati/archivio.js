@@ -52,6 +52,29 @@ export async function salvaDati({ libro, modello }) {
 }
 
 /**
+ * Legge il Libro, lo trasforma e lo riscrive in una sola operazione (o tutto o niente). Il modello Excel non si tocca.
+ * Se `trasforma` lancia un errore l'operazione si annulla e i dati restano come sono.
+ * @param {(libro: object) => object} trasforma
+ * @returns {Promise<object>} il Libro salvato
+ */
+export async function aggiornaLibro(trasforma) {
+  const db = await apriArchivio();
+  const tx = db.transaction(CONTENITORE, 'readwrite');
+  const st = tx.objectStore(CONTENITORE);
+  let nuovo = null, errore = null;
+  const r = st.get('libro');
+  r.onsuccess = () => {
+    try {
+      if (!r.result) throw new Error('Nessun dato sul telefono: importa prima il file Excel.');
+      nuovo = trasforma(r.result);
+      st.put(nuovo, 'libro');
+    } catch (e) { errore = e; tx.abort(); }
+  };
+  try { await fine(tx); } catch (e) { throw errore ?? e; }
+  return nuovo;
+}
+
+/**
  * Chiede a Chrome di non cancellare i dati per liberare spazio.
  * @returns {Promise<boolean|null>} true = protetti, false = no, null = il browser non lo permette
  */

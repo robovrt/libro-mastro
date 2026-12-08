@@ -4,7 +4,7 @@
 //   si scarica da sola e diventa attiva quando si tocca "Aggiorna".
 // - In locale (npm run dev): prima la rete, la copia solo se il server è spento (per provare l'offline).
 // VERSIONE deve coincidere con src/versione.js e FILE con i file di src/ (verificato dai test).
-const VERSIONE = '0.4.0';
+const VERSIONE = '0.5.0';
 const CACHE = `libro-mastro-${VERSIONE}`;
 const FILE = [
   './',
@@ -20,6 +20,7 @@ const FILE = [
   'engine/espressioni.js',
   'engine/mese.js',
   'engine/soldi.js',
+  'engine/spesa.js',
   'excel/celle.js',
   'excel/confronto.js',
   'excel/importa.js',
@@ -34,10 +35,12 @@ const FILE = [
   'icone/icona-maskable-512.png',
   'ui/aggiornamento.js',
   'ui/app.js',
+  'ui/condivisione.js',
   'ui/dati.js',
   'ui/icone.js',
   'ui/mese.js',
   'ui/schermate.js',
+  'ui/spesa.js',
   'ui/stile.css',
   'ui/tema.js',
   'vendor/LICENSE-htm.txt',

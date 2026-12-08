@@ -192,4 +192,33 @@ code { font-size: .92em; }
 .etichetta-sforata { font-size: 12px; font-weight: 600; color: var(--neg); margin-left: 6px; }
 .riga.totale { border-top: 1px solid var(--card-bordo); padding-top: 8px; font-weight: 650; }
 
+/* ---------- Nuova spesa (SPEC §2.9, §13) ---------- */
+.importo-spesa { text-align: center; justify-items: center; }
+.importo-spesa .grande { font-size: 44px; line-height: 1.1; }
+.voci { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.voci button {
+  display: grid; align-content: center; gap: 2px; min-height: 64px; padding: 6px 4px; border-radius: 14px;
+  background: var(--sfondo); border: 2px solid transparent; color: var(--testo); text-align: center;
+}
+.voci button.scelta { border-color: var(--accento); background: color-mix(in srgb, var(--accento) 10%, var(--card)); }
+.nome-voce { font-size: 14px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.cat-voce { font-size: 11px; color: var(--testo-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.campo {
+  width: 100%; min-height: 48px; padding: 0 12px; border-radius: 12px;
+  background: var(--sfondo); border: 1px solid var(--card-bordo); color: var(--testo);
+}
+.campo-etichetta { display: grid; gap: 4px; font-size: 12px; color: var(--testo-2); }
+.tastierino { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tastierino button {
+  min-height: 56px; border-radius: 14px; border: 1px solid var(--card-bordo); background: var(--card);
+  font-family: var(--font-titoli); font-size: 24px; font-weight: 600;
+}
+.tastierino button:active { background: var(--traccia); }
+.tasto.registra { min-height: 56px; font-size: 18px; }
+.riga.ultima { align-items: center; }
+.riga.ultima span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tasto-piccolo { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--card-bordo); background: transparent; color: var(--neg); font-weight: 600; }
+.spunta { display: flex; align-items: center; gap: 10px; min-height: 48px; font-weight: 600; }
+.spunta input { width: 24px; height: 24px; accent-color: var(--accento); }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

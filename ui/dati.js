@@ -1,12 +1,12 @@
 // Impostazioni → Dati: import del file Excel, backup e ripristino (SPEC §4.1, §4.2, §6.1).
 // Tutto avviene sul telefono: il file scelto viene letto qui e salvato in IndexedDB, mai inviato.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { preparaImport, oggiLocale } from '../dati/importazione.js';
-import { creaBackup, leggiBackup, nomeBackup } from '../dati/salvataggio.js';
+import { preparaImport, oggiLocale, spesePerse, descriviPerse, controllaSostituzione } from '../dati/importazione.js';
+import { leggiBackup, nomeBackup } from '../dati/salvataggio.js';
 import { leggiDati, salvaDati, proteggiDati, datiProtetti } from '../dati/archivio.js';
+import { condividiBackup, scaricaBackup } from './condivisione.js';
 import { improntaLibro, breve } from '../dati/impronta.js';
 import { nomeMese } from '../engine/calendario.js';
-import { VERSIONE } from '../versione.js';
 
 const TIPI_EXCEL = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const TIPI_BACKUP = '.json,.txt,application/json,text/plain';
@@ -19,8 +19,12 @@ async function statoSalvato() {
   return { libro, modello, impronta: libro ? await improntaLibro(libro) : null, protetti: await datiProtetti() };
 }
 
-/** Salva, rilegge e controlla che l'impronta sia quella attesa (SPEC §4.1 punto 4). */
-async function salvaEVerifica(dati, attesa) {
+/**
+ * Salva, rilegge e controlla che l'impronta sia quella attesa (SPEC §4.1 punto 4).
+ * Prima ricontrolla sui dati appena riletti che non si cancellino spese manuali senza conferma (§2.9).
+ */
+async function salvaEVerifica(dati, attesa, { confermato }) {
+  controllaSostituzione((await leggiDati()).libro, dati.libro, { confermato });
   await salvaDati(dati);
   const s = await statoSalvato();
   if (s.impronta !== attesa) throw new Error('Dopo il salvataggio i dati riletti non corrispondono. Riprova; se succede ancora non usare questi dati.');
@@ -37,7 +41,19 @@ function Messaggio({ msg }) {
   return html`<p class=${msg.errore ? 'avviso-errore' : 'avviso-ok'} role="status">${msg.testo}</p>`;
 }
 
-function AnteprimaImport({ prova, giaDati, onConferma, onAnnulla, onBackup, occupato }) {
+/** Avviso del §2.9: spese inserite a mano che verrebbero cancellate, backup e spunta di conferma. */
+function SpesePerse({ perse, confermato, onConferma, onBackup, occupato, azione }) {
+  if (!perse.numero) return null;
+  return html`
+    <p class="avviso-errore">Sul telefono ${perse.numero === 1 ? 'c\'è' : 'ci sono'} ${descriviPerse(perse)} che non ${perse.numero === 1 ? 'è' : 'sono'} nel file: ${azione} ${perse.numero === 1 ? 'verrà cancellata' : 'verranno cancellate'}.</p>
+    <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onBackup}>Salva prima un backup</button>
+    <label class="spunta">
+      <input type="checkbox" checked=${confermato} onChange=${(ev) => onConferma(ev.currentTarget.checked)} />
+      <span>Ho capito: cancella ${perse.numero === 1 ? 'la spesa inserita' : `le ${perse.numero} spese inserite`} a mano</span>
+    </label>`;
+}
+
+function AnteprimaImport({ prova, giaDati, perse, confermato, onConfermaPerse, onConferma, onAnnulla, onBackup, occupato }) {
   const { riepilogo: r, esito, totali, impronte, libro } = prova;
   const bloccato = esito.diverse.length > 0 || esito.nonCoperte.length > 0;
   return html`
@@ -66,17 +82,19 @@ function AnteprimaImport({ prova, giaDati, onConferma, onAnnulla, onBackup, occu
     </section>
     <section class="card">
       ${bloccato && html`<p class="avviso-errore">Import fermato: i numeri non coincidono con Excel. Nessun dato è stato salvato.</p>`}
-      ${!bloccato && giaDati && html`
+      ${!bloccato && perse.numero > 0 && html`<${SpesePerse} perse=${perse} confermato=${confermato} onConferma=${onConfermaPerse}
+        onBackup=${onBackup} occupato=${occupato} azione="con l'import" />`}
+      ${!bloccato && giaDati && perse.numero === 0 && html`
         <p class="avviso-attenzione">Sul telefono ci sono già dei dati: verranno sostituiti. Salva prima un backup.</p>
         <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onBackup}>Salva prima un backup</button>`}
       <div class="tasti">
         <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onAnnulla}>Annulla</button>
-        <button type="button" class="tasto" disabled=${occupato || bloccato} onClick=${onConferma}>Conferma</button>
+        <button type="button" class="tasto" disabled=${occupato || bloccato || (perse.numero > 0 && !confermato)} onClick=${onConferma}>Conferma</button>
       </div>
     </section>`;
 }
 
-function AnteprimaRipristino({ backup, giaDati, onConferma, onAnnulla, occupato }) {
+function AnteprimaRipristino({ backup, giaDati, perse, confermato, onConfermaPerse, onConferma, onAnnulla, onBackup, occupato }) {
   return html`
     <section class="card">
       <p class="lbl">Anteprima del ripristino</p>
@@ -86,9 +104,11 @@ function AnteprimaRipristino({ backup, giaDati, onConferma, onAnnulla, occupato 
       <div class="riga"><span>Modello per l'export</span><span>${backup.modello ? 'presente' : 'assente'}</span></div>
       <${Impronta} nome="B · Impronta dei dati" valore=${backup.impronta} />
       ${giaDati && html`<p class="avviso-attenzione">I dati attuali del telefono verranno sostituiti da quelli del backup.</p>`}
+      <${SpesePerse} perse=${perse} confermato=${confermato} onConferma=${onConfermaPerse}
+        onBackup=${onBackup} occupato=${occupato} azione="con il ripristino" />
       <div class="tasti">
         <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onAnnulla}>Annulla</button>
-        <button type="button" class="tasto" disabled=${occupato} onClick=${onConferma}>Ripristina</button>
+        <button type="button" class="tasto" disabled=${occupato || (perse.numero > 0 && !confermato)} onClick=${onConferma}>Ripristina</button>
       </div>
     </section>`;
 }
@@ -99,6 +119,7 @@ export function Dati() {
   const [backup, setBackup] = useState(null);     // anteprima ripristino
   const [msg, setMsg] = useState(null);
   const [occupato, setOccupato] = useState(false);
+  const [confermato, setConfermato] = useState(false); // spunta "cancella le spese inserite a mano" (§2.9)
   const sceltaExcel = useRef(null), sceltaBackup = useRef(null);
 
   useEffect(() => { statoSalvato().then(setStato, (e) => setMsg({ errore: true, testo: e.message })); }, []);
@@ -119,53 +140,39 @@ export function Dati() {
   };
 
   const apriExcel = fileScelto(async (f) => {
-    setBackup(null);
+    setBackup(null); setConfermato(false);
     setProva(await preparaImport(new Uint8Array(await f.arrayBuffer()), { nomeFile: f.name }));
   });
 
   const confermaImport = () => esegui(async () => {
-    const nuovo = await salvaEVerifica({ libro: prova.libro, modello: prova.modello }, prova.impronte.dati);
+    const nuovo = await salvaEVerifica({ libro: prova.libro, modello: prova.modello }, prova.impronte.dati, { confermato });
     setStato(nuovo); setProva(null);
     setMsg({ testo: `Import salvato e riletto: impronta dei dati uguale (${breve(nuovo.impronta)}). Ora salva un backup.` });
   });
 
   const apriBackup = fileScelto(async (f) => {
-    setProva(null);
+    setProva(null); setConfermato(false);
     setBackup(await leggiBackup(await f.text()));
   });
 
   const confermaRipristino = () => esegui(async () => {
-    const nuovo = await salvaEVerifica({ libro: backup.libro, modello: backup.modello }, backup.impronta);
+    const nuovo = await salvaEVerifica({ libro: backup.libro, modello: backup.modello }, backup.impronta, { confermato });
     setStato(nuovo); setBackup(null);
     setMsg({ testo: `Backup ripristinato e riletto: impronta dei dati uguale (${breve(nuovo.impronta)}).` });
   });
 
-  /** Condividi → OneDrive. Chrome condivide solo alcuni tipi di file: se rifiuta il .json, stesso contenuto come .txt. */
-  const condividi = () => esegui(async () => {
-    const { nome, testo } = await creaBackup(stato, { versioneApp: VERSIONE });
-    const candidati = [new File([testo], nome, { type: 'application/json' }),
-      new File([testo], nome.replace(/\.json$/, '.txt'), { type: 'text/plain' })];
-    const file = candidati.find((f) => navigator.canShare?.({ files: [f] }));
-    if (!file) throw new Error('Questo telefono non permette di condividere il file: usa "Scarica" (cartella Download).');
-    await navigator.share({ files: [file], title: 'Backup Libro Mastro' });
-    setMsg({ testo: `Backup "${file.name}" condiviso. Controlla in OneDrive che il caricamento sia finito.` });
-  });
-
-  const scarica = () => esegui(async () => {
-    const { nome, testo } = await creaBackup(stato, { versioneApp: VERSIONE });
-    const url = URL.createObjectURL(new Blob([testo], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: nome });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    setMsg({ testo: `Backup "${nome}" salvato nella cartella Download.` });
-  });
+  /** Condividi → OneDrive, oppure Scarica → Download (ui/condivisione.js). */
+  const condividi = () => esegui(async () => setMsg({ testo: await condividiBackup(stato) }));
+  const scarica = () => esegui(async () => setMsg({ testo: await scaricaBackup(stato) }));
 
   const libro = stato?.libro;
   return html`
     ${prova && html`<${AnteprimaImport} prova=${prova} giaDati=${!!libro} occupato=${occupato}
+      perse=${spesePerse(libro, prova.libro)} confermato=${confermato} onConfermaPerse=${setConfermato}
       onConferma=${confermaImport} onAnnulla=${() => setProva(null)} onBackup=${condividi} />`}
     ${backup && html`<${AnteprimaRipristino} backup=${backup} giaDati=${!!libro} occupato=${occupato}
-      onConferma=${confermaRipristino} onAnnulla=${() => setBackup(null)} />`}
+      perse=${spesePerse(libro, backup.libro)} confermato=${confermato} onConfermaPerse=${setConfermato}
+      onConferma=${confermaRipristino} onAnnulla=${() => setBackup(null)} onBackup=${condividi} />`}
     <section class="card">
       <p class="lbl">Dati</p>
       ${!stato && html`<p class="sec">Lettura dei dati…</p>`}

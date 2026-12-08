@@ -5,6 +5,9 @@ import { registraServiceWorker } from './aggiornamento.js';
 import { Icona } from './icone.js';
 import { SCHEDE, NUOVA_SPESA, IMPOSTAZIONI, InArrivo, PaginaImpostazioni } from './schermate.js';
 import { Mese } from './mese.js';
+import { Spesa, eliminaSpesa } from './spesa.js';
+
+const DURATA_ANNULLA = 10_000; // ms, SPEC §2.9
 
 const SCHERMATE = [...SCHEDE, NUOVA_SPESA, IMPOSTAZIONI];
 /** La schermata si legge dall'indirizzo (#mese, #buste, …): così il tasto Indietro del telefono funziona. */
@@ -31,9 +34,34 @@ function NuovaVersione({ aggiorna }) {
     </div>`;
 }
 
+/** Dopo "Registra": avviso con "Annulla" per qualche secondo (SPEC §2.9). */
+function Registrata({ avviso, onAnnulla, onChiudi }) {
+  useEffect(() => {
+    if (!avviso) return undefined;
+    const t = setTimeout(onChiudi, DURATA_ANNULLA);
+    return () => clearTimeout(t);
+  }, [avviso]);
+  if (!avviso) return null;
+  return html`
+    <div class="nuova-versione" role="status">
+      <span>${avviso.testo}</span>
+      <button type="button" onClick=${onAnnulla}>Annulla</button>
+    </div>`;
+}
+
 function App({ suNuovaVersione }) {
   const [id, setId] = useState(daIndirizzo());
   const [aggiorna, setAggiorna] = useState(null);
+  const [avviso, setAvviso] = useState(null);   // ultima spesa registrata, per "Annulla"
+  const [giro, setGiro] = useState(0);          // cambia per far rileggere i dati al Mese
+  const annulla = async () => {
+    const a = avviso;
+    setAvviso(null);
+    try {
+      await eliminaSpesa(a.id);
+      setGiro((g) => g + 1);
+    } catch (e) { alert(`Annulla non riuscito: ${e.message}`); }
+  };
   useEffect(() => {
     const cambia = () => { setId(daIndirizzo()); window.scrollTo(0, 0); };
     addEventListener('hashchange', cambia);
@@ -43,15 +71,17 @@ function App({ suNuovaVersione }) {
   const schermata = SCHERMATE.find((s) => s.id === id);
   return html`
     <div class="app">
-      ${id === 'mese' ? html`<${Mese} />` : html`
+      ${id === 'mese' ? html`<${Mese} key=${giro} />` : html`
         <header class="testata">
           <h1>${schermata.titolo}</h1>
           ${id !== 'impostazioni' && html`<a class="tasto-icona" href="#impostazioni" aria-label="Impostazioni">${Icona.impostazioni()}</a>`}
         </header>
+        ${id === 'spesa' ? html`<${Spesa} onRegistrata=${setAvviso} />` : html`
         <main class="schermata">
           ${id === 'impostazioni' ? html`<${PaginaImpostazioni} />` : html`<${InArrivo} scheda=${schermata} />`}
-        </main>`}
-      <${NuovaVersione} aggiorna=${aggiorna} />
+        </main>`}`}
+      ${avviso ? html`<${Registrata} avviso=${avviso} onAnnulla=${annulla} onChiudi=${() => setAvviso(null)} />`
+        : html`<${NuovaVersione} aggiorna=${aggiorna} />`}
       <${Barra} attiva=${id} />
     </div>`;
 }

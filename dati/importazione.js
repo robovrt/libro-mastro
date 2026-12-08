@@ -31,3 +31,34 @@ export async function preparaImport(dati, { nomeFile, oggi = oggiLocale(), meseC
   const modello = { nome: nomeFile, data: oggi, sha256: file, bytes };
   return { libro, modello, riepilogo, esito, totali, impronte: { file, dati: await improntaLibro(libro) } };
 }
+
+/**
+ * Spese inserite a mano sul telefono che andrebbero perse sostituendo `attuale` con `nuovo` (SPEC §2.9):
+ * quelle con origine "manuale" il cui id non c'è nei dati nuovi. Con l'import dell'Excel sono tutte.
+ * @returns {{ numero: number, dal: string|null, al: string|null }}
+ */
+export function spesePerse(attuale, nuovo) {
+  const restano = new Set((nuovo?.movimenti ?? []).map((m) => m.id));
+  const date = (attuale?.movimenti ?? []).filter((m) => m.origine === 'manuale' && !restano.has(m.id)).map((m) => m.data).sort();
+  return { numero: date.length, dal: date[0] ?? null, al: date.at(-1) ?? null };
+}
+
+const giorno = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}/${iso.slice(0, 4)}`;
+
+/** Testo dell'avviso: "2 spese inserite a mano (dal 3/5/2030 al 17/5/2030)". */
+export function descriviPerse({ numero, dal, al }) {
+  const quando = dal === al ? `il ${giorno(dal)}` : `dal ${giorno(dal)} al ${giorno(al)}`;
+  return `${numero} ${numero === 1 ? 'spesa inserita' : 'spese inserite'} a mano (${quando})`;
+}
+
+/**
+ * Regola obbligatoria del §2.9: nessuna spesa manuale si cancella senza conferma esplicita.
+ * Lancia un errore (e i dati restano come sono) se `nuovo` cancellerebbe spese manuali e `confermato` non è true.
+ */
+export function controllaSostituzione(attuale, nuovo, { confermato = false } = {}) {
+  const perse = spesePerse(attuale, nuovo);
+  if (perse.numero > 0 && confermato !== true) {
+    throw new Error(`Salvataggio fermato: sul telefono ${perse.numero === 1 ? 'c\'è' : 'ci sono'} ${descriviPerse(perse)} che non ${perse.numero === 1 ? 'è' : 'sono'} nei dati nuovi. Conferma prima di cancellarle. Nessun dato è stato cambiato.`);
+  }
+  return perse;
+}
