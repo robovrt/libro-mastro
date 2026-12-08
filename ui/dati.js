@@ -1,0 +1,195 @@
+// Impostazioni → Dati: import del file Excel, backup e ripristino (SPEC §4.1, §4.2, §6.1).
+// Tutto avviene sul telefono: il file scelto viene letto qui e salvato in IndexedDB, mai inviato.
+import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
+import { preparaImport, oggiLocale } from '../dati/importazione.js';
+import { creaBackup, leggiBackup, nomeBackup } from '../dati/salvataggio.js';
+import { leggiDati, salvaDati, proteggiDati, datiProtetti } from '../dati/archivio.js';
+import { improntaLibro, breve } from '../dati/impronta.js';
+import { nomeMese } from '../engine/calendario.js';
+import { VERSIONE } from '../versione.js';
+
+const TIPI_EXCEL = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const TIPI_BACKUP = '.json,.txt,application/json,text/plain';
+const dataIt = (iso) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('it-IT') : '');
+const euro = (x) => (typeof x === 'number' ? x.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(x ?? ''));
+
+/** Stato dei dati salvati sul telefono, con l'impronta calcolata sul Libro riletto. */
+async function statoSalvato() {
+  const { libro, modello } = await leggiDati();
+  return { libro, modello, impronta: libro ? await improntaLibro(libro) : null, protetti: await datiProtetti() };
+}
+
+/** Salva, rilegge e controlla che l'impronta sia quella attesa (SPEC §4.1 punto 4). */
+async function salvaEVerifica(dati, attesa) {
+  await salvaDati(dati);
+  const s = await statoSalvato();
+  if (s.impronta !== attesa) throw new Error('Dopo il salvataggio i dati riletti non corrispondono. Riprova; se succede ancora non usare questi dati.');
+  await proteggiDati();
+  return { ...s, protetti: await datiProtetti() };
+}
+
+function Impronta({ nome, valore }) {
+  return html`<div class="riga"><span>${nome}</span><span class="tnum impronta">${breve(valore)}</span></div>`;
+}
+
+function Messaggio({ msg }) {
+  if (!msg) return null;
+  return html`<p class=${msg.errore ? 'avviso-errore' : 'avviso-ok'} role="status">${msg.testo}</p>`;
+}
+
+function AnteprimaImport({ prova, giaDati, onConferma, onAnnulla, onBackup, occupato }) {
+  const { riepilogo: r, esito, totali, impronte, libro } = prova;
+  const bloccato = esito.diverse.length > 0 || esito.nonCoperte.length > 0;
+  return html`
+    <section class="card">
+      <p class="lbl">Anteprima dell'import</p>
+      <p>${libro.importazione.nomeFile}</p>
+      <div class="riga"><span>Movimenti</span><span class="tnum">${r.movimenti} (${r.conNota} con nota)</span></div>
+      <div class="riga"><span>Celle con somme divise</span><span class="tnum">${r.celleDivise.length}</span></div>
+      <div class="riga"><span>Conti</span><span class="tnum">${libro.conti.length}</span></div>
+      <div class="riga"><span>Voci e fisse</span><span class="tnum">${libro.vociVariabili.length} + ${libro.vociFisse.length}</span></div>
+      ${r.vociInvestimento.length > 0 && html`<p class="sec">Voci marcate "investimento": ${r.vociInvestimento.join(', ')}. Si cambiano dalle Impostazioni (versione 0.10).</p>`}
+      ${r.avvisi.map((a) => html`<p class="sec">⚠️ ${a}</p>`)}
+    </section>
+    <section class="card">
+      <p class="lbl">Confronto con Excel</p>
+      <div class="riga"><span>Celle confrontate</span><span class="tnum">${esito.confrontate.toLocaleString('it-IT')}</span></div>
+      <div class="riga"><span>Differenze</span><span class=${`tnum ${bloccato ? 'neg' : 'pos'}`}>${esito.diverse.length + esito.nonCoperte.length}</span></div>
+      ${esito.scritteAMano.length > 0 && html`<div class="riga"><span>Scritte a mano nel file</span><span class="tnum">${esito.scritteAMano.length}</span></div>`}
+      <div class="mesi">
+        ${totali.map((t) => html`<span class=${t.ok ? 'pos' : 'neg'}>${t.ok ? '✓' : '✗'} ${nomeMese(t.chiave).slice(0, 3)}</span>`)}
+      </div>
+      ${totali.filter((t) => !t.ok).map((t) => html`<p class="sec neg">${nomeMese(t.chiave)}: ${t.righe.filter((x) => !x.ok).map((x) => `${x.nome} Excel ${euro(x.excel)} · app ${euro(x.app)}`).join('; ')}</p>`)}
+      <${Impronta} nome="A · Impronta del file" valore=${impronte.file} />
+      <${Impronta} nome="B · Impronta dei dati" valore=${impronte.dati} />
+      <p class="sec">Confrontale con quelle di <code>npm run confronto</code> sul Mac.</p>
+    </section>
+    <section class="card">
+      ${bloccato && html`<p class="avviso-errore">Import fermato: i numeri non coincidono con Excel. Nessun dato è stato salvato.</p>`}
+      ${!bloccato && giaDati && html`
+        <p class="avviso-attenzione">Sul telefono ci sono già dei dati: verranno sostituiti. Salva prima un backup.</p>
+        <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onBackup}>Salva prima un backup</button>`}
+      <div class="tasti">
+        <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onAnnulla}>Annulla</button>
+        <button type="button" class="tasto" disabled=${occupato || bloccato} onClick=${onConferma}>Conferma</button>
+      </div>
+    </section>`;
+}
+
+function AnteprimaRipristino({ backup, giaDati, onConferma, onAnnulla, occupato }) {
+  return html`
+    <section class="card">
+      <p class="lbl">Anteprima del ripristino</p>
+      <div class="riga"><span>Backup del</span><span class="tnum">${new Date(backup.creato).toLocaleString('it-IT')}</span></div>
+      <div class="riga"><span>Creato con la versione</span><span class="tnum">${backup.versioneApp}</span></div>
+      <div class="riga"><span>Movimenti</span><span class="tnum">${backup.libro.movimenti?.length ?? 0}</span></div>
+      <div class="riga"><span>Modello per l'export</span><span>${backup.modello ? 'presente' : 'assente'}</span></div>
+      <${Impronta} nome="B · Impronta dei dati" valore=${backup.impronta} />
+      ${giaDati && html`<p class="avviso-attenzione">I dati attuali del telefono verranno sostituiti da quelli del backup.</p>`}
+      <div class="tasti">
+        <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onAnnulla}>Annulla</button>
+        <button type="button" class="tasto" disabled=${occupato} onClick=${onConferma}>Ripristina</button>
+      </div>
+    </section>`;
+}
+
+export function Dati() {
+  const [stato, setStato] = useState(null);       // dati salvati
+  const [prova, setProva] = useState(null);       // anteprima import
+  const [backup, setBackup] = useState(null);     // anteprima ripristino
+  const [msg, setMsg] = useState(null);
+  const [occupato, setOccupato] = useState(false);
+  const sceltaExcel = useRef(null), sceltaBackup = useRef(null);
+
+  useEffect(() => { statoSalvato().then(setStato, (e) => setMsg({ errore: true, testo: e.message })); }, []);
+
+  /** Esegue un'azione mostrando l'esito; gli errori diventano un messaggio, i dati restano come sono. */
+  const esegui = async (azione) => {
+    setOccupato(true); setMsg(null);
+    try { await azione(); } catch (e) {
+      if (e?.name !== 'AbortError') setMsg({ errore: true, testo: e?.message || String(e) });
+    } finally { setOccupato(false); }
+  };
+
+  /** File scelto dal selettore di Android; l'anteprima compare in cima alla pagina. */
+  const fileScelto = (gestisci) => (ev) => {
+    const f = ev.currentTarget.files?.[0];
+    ev.currentTarget.value = ''; // così si può scegliere di nuovo lo stesso file
+    if (f) esegui(async () => { await gestisci(f); window.scrollTo(0, 0); });
+  };
+
+  const apriExcel = fileScelto(async (f) => {
+    setBackup(null);
+    setProva(await preparaImport(new Uint8Array(await f.arrayBuffer()), { nomeFile: f.name }));
+  });
+
+  const confermaImport = () => esegui(async () => {
+    const nuovo = await salvaEVerifica({ libro: prova.libro, modello: prova.modello }, prova.impronte.dati);
+    setStato(nuovo); setProva(null);
+    setMsg({ testo: `Import salvato e riletto: impronta dei dati uguale (${breve(nuovo.impronta)}). Ora salva un backup.` });
+  });
+
+  const apriBackup = fileScelto(async (f) => {
+    setProva(null);
+    setBackup(await leggiBackup(await f.text()));
+  });
+
+  const confermaRipristino = () => esegui(async () => {
+    const nuovo = await salvaEVerifica({ libro: backup.libro, modello: backup.modello }, backup.impronta);
+    setStato(nuovo); setBackup(null);
+    setMsg({ testo: `Backup ripristinato e riletto: impronta dei dati uguale (${breve(nuovo.impronta)}).` });
+  });
+
+  /** Condividi → OneDrive. Chrome condivide solo alcuni tipi di file: se rifiuta il .json, stesso contenuto come .txt. */
+  const condividi = () => esegui(async () => {
+    const { nome, testo } = await creaBackup(stato, { versioneApp: VERSIONE });
+    const candidati = [new File([testo], nome, { type: 'application/json' }),
+      new File([testo], nome.replace(/\.json$/, '.txt'), { type: 'text/plain' })];
+    const file = candidati.find((f) => navigator.canShare?.({ files: [f] }));
+    if (!file) throw new Error('Questo telefono non permette di condividere il file: usa "Scarica" (cartella Download).');
+    await navigator.share({ files: [file], title: 'Backup Libro Mastro' });
+    setMsg({ testo: `Backup "${file.name}" condiviso. Controlla in OneDrive che il caricamento sia finito.` });
+  });
+
+  const scarica = () => esegui(async () => {
+    const { nome, testo } = await creaBackup(stato, { versioneApp: VERSIONE });
+    const url = URL.createObjectURL(new Blob([testo], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: nome });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    setMsg({ testo: `Backup "${nome}" salvato nella cartella Download.` });
+  });
+
+  const libro = stato?.libro;
+  return html`
+    ${prova && html`<${AnteprimaImport} prova=${prova} giaDati=${!!libro} occupato=${occupato}
+      onConferma=${confermaImport} onAnnulla=${() => setProva(null)} onBackup=${condividi} />`}
+    ${backup && html`<${AnteprimaRipristino} backup=${backup} giaDati=${!!libro} occupato=${occupato}
+      onConferma=${confermaRipristino} onAnnulla=${() => setBackup(null)} />`}
+    <section class="card">
+      <p class="lbl">Dati</p>
+      ${!stato && html`<p class="sec">Lettura dei dati…</p>`}
+      ${stato && !libro && html`<p>Nessun dato sul telefono. Importa il file Excel del Libro Mastro.</p>`}
+      ${libro && html`
+        <div class="riga"><span>Importato il</span><span class="tnum">${dataIt(libro.importazione?.data)}</span></div>
+        <p class="sec nome-file">${libro.importazione?.nomeFile ?? ''}</p>
+        <div class="riga"><span>Movimenti</span><span class="tnum">${libro.movimenti.length}</span></div>
+        <${Impronta} nome="Impronta del file" valore=${libro.importazione?.improntaFile} />
+        <${Impronta} nome="Impronta dei dati" valore=${stato.impronta} />
+        <div class="riga"><span>Protetti dalla pulizia di Chrome</span>
+          <span class=${stato.protetti ? 'pos' : 'sec'}>${stato.protetti ? 'Sì' : stato.protetti === false ? 'No' : '?'}</span></div>`}
+      <${Messaggio} msg=${msg} />
+      <button type="button" class="tasto" disabled=${occupato} onClick=${() => sceltaExcel.current.click()}>Importa il file Excel</button>
+      <input ref=${sceltaExcel} type="file" accept=${TIPI_EXCEL} hidden onChange=${apriExcel} />
+      ${libro && html`
+        <p class="lbl spazio">Backup</p>
+        <div class="tasti">
+          <button type="button" class="tasto" disabled=${occupato} onClick=${condividi}>Condividi</button>
+          <button type="button" class="tasto secondario" disabled=${occupato} onClick=${scarica}>Scarica</button>
+        </div>
+        <p class="sec">Condividi → OneDrive → cartella "Backup Libro Mastro" (non nella cartella del codice). Scarica → cartella Download del telefono. Il nome sarà ${nomeBackup(oggiLocale())}.</p>`}
+      <button type="button" class="tasto secondario" disabled=${occupato} onClick=${() => sceltaBackup.current.click()}>Ripristina un backup</button>
+      <input ref=${sceltaBackup} type="file" accept=${TIPI_BACKUP} hidden onChange=${apriBackup} />
+      <p class="sec">Il backup contiene tutti i tuoi dati e il file Excel: trattalo come l'Excel.</p>
+    </section>`;
+}

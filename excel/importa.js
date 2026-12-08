@@ -23,6 +23,9 @@ function dataDaCella(cella) {
   return null;
 }
 
+/** Tipo di uscita dalla categoria (SPEC §2.1): "investimento" per la categoria Investimenti, "spesa" per le altre. */
+const tipoDaCategoria = (categoria) => (/investiment/i.test(categoria) ? 'investimento' : 'spesa');
+
 const testo = (c) => (c && c.v != null ? String(c.v).trim() : '');
 const nota = (c) => (c?.c ?? []).map((x) => String(x.t ?? '').trim()).filter(Boolean).join(' · ');
 
@@ -78,7 +81,8 @@ export function importaLibro(wb) {
     }
     if (!nome && celle.length === 0) continue;
     if (!nome) avvisi.push(`"${SPESE_VARIABILI}" riga ${r}: importi senza descrizione, voce chiamata "Riga ${r}".`);
-    vociVariabili.push({ id, nome: nome || `Riga ${r}`, categoria: testo(sv[`C${r}`]), nota: testo(sv[`B${r}`]), ordine: r - SV.primaVoce });
+    const categoria = testo(sv[`C${r}`]);
+    vociVariabili.push({ id, nome: nome || `Riga ${r}`, categoria, tipo: tipoDaCategoria(categoria), nota: testo(sv[`B${r}`]), ordine: r - SV.primaVoce });
     vocePerRiga.set(r, id);
     for (const [ind, data] of celle) {
       const letti = leggiImporti(sv[ind]);
@@ -99,8 +103,9 @@ export function importaLibro(wb) {
     const haImporti = periodi.some((p) => cf[`${colValore(p.indice)}${r}`]?.v);
     if (!nome && !haImporti) continue;
     if (!nome) avvisi.push(`"${CASH_FLOW}" riga ${r}: uscita fissa senza descrizione.`);
-    vociFisse.push({ id: `f${r}`, nome: nome || `Riga ${r}`, categoria: testo(cf[`C${r}`]), stima: /^stima/i.test(nome),
-      bustaDi: null, investimento: null, ordine: r - CF.primaFissa });
+    const categoria = testo(cf[`C${r}`]);
+    vociFisse.push({ id: `f${r}`, nome: nome || `Riga ${r}`, categoria, tipo: tipoDaCategoria(categoria), stima: /^stima/i.test(nome),
+      bustaDi: null, budgetStandard: null, investimento: null, ordine: r - CF.primaFissa });
   }
   const fissaPerRiga = new Map(vociFisse.map((v) => [v.ordine + CF.primaFissa, v]));
 
@@ -119,7 +124,7 @@ export function importaLibro(wb) {
       const letti = leggiImporti(cf[`${cv}${riga}`]);
       if (letti.formula) formuleSostituite++;
       letti.parti.filter((x) => x !== 0).forEach((importo, i) => entrate.push({
-        id: `e-${cv}${riga}-${i + 1}`, mese: p.meseEntrate, tipo, importo, nota: '', origine: 'excel', rif: `${CASH_FLOW}!${cv}${riga}`,
+        id: `e-${cv}${riga}-${i + 1}`, mese: p.meseEntrate, tipo, importo, conto: null, nota: '', origine: 'excel', rif: `${CASH_FLOW}!${cv}${riga}`,
       }));
       if (letti.parti.length > 1) celleDivise.push({ cella: `${cv}${riga}`, voce: testo(cf[`B${riga}`]), data: p.meseEntrate, formula: `=${cf[`${cv}${riga}`].f}`, parti: letti.parti });
     }
@@ -142,6 +147,7 @@ export function importaLibro(wb) {
         if (voce.bustaDi && voce.bustaDi !== idVoce) avvisi.push(`"${voce.nome}": busta collegata a voci diverse nei vari mesi.`);
         voce.bustaDi = idVoce;
         f.budget = daEuro(busta[1]);
+        voce.budgetStandard = f.budget; // vince l'ultimo periodo con un budget (SPEC §2.4)
       } else {
         const letti = leggiImporti(cella);
         if (letti.formula) avvisi.push(`${CASH_FLOW}!${cv}${r}: formula "${letti.formula}" importata come valore.`);
@@ -170,12 +176,15 @@ export function importaLibro(wb) {
     const nome = testo(cf[`B${r}`]);
     if (!nome) continue;
     const letti = leggiImporti(cf[`C${r}`]);
-    conti.push({ id: `k${r}`, nome, tipo: 'liquidità', saldo: letti.parti.reduce((a, b) => a + b, 0),
-      espressione: letti.espressione ?? null, ordine: r - CF.primoSaldo });
+    // Schema completo (SPEC §3): i campi del cointestato e le rilevazioni ci sono già, vuoti.
+    // dataApertura null = data dell'import (libro.importazione.data, aggiunta da chi importa).
+    conti.push({ id: `k${r}`, nome, ordine: r - CF.primoSaldo, tipo: 'personale', quotaPredefinita: null,
+      saldoApertura: letti.parti.reduce((a, b) => a + b, 0), dataApertura: null, saldoAperturaTotale: null,
+      rilevazioni: [], espressione: letti.espressione ?? null });
   }
 
   const libro = {
-    versione: 1, anno, categorie, conti, vociVariabili, vociFisse, movimenti, entrate,
+    versione: 1, anno, categorie, conti, vociVariabili, vociFisse, movimenti, trasferimenti: [], entrate,
     periodi: datiPeriodi, appunti: [],
   };
   return {
@@ -184,6 +193,7 @@ export function importaLibro(wb) {
       movimenti: movimenti.length,
       conNota: movimenti.filter((m) => m.nota).length,
       celleDivise,
+      vociInvestimento: [...vociVariabili, ...vociFisse].filter((v) => v.tipo === 'investimento').map((v) => v.nome),
       avvisi,
     },
   };

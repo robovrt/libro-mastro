@@ -4,18 +4,23 @@
 //   si scarica da sola e diventa attiva quando si tocca "Aggiorna".
 // - In locale (npm run dev): prima la rete, la copia solo se il server è spento (per provare l'offline).
 // VERSIONE deve coincidere con src/versione.js e FILE con i file di src/ (verificato dai test).
-const VERSIONE = '0.2.0';
+const VERSIONE = '0.3.0';
 const CACHE = `libro-mastro-${VERSIONE}`;
 const FILE = [
   './',
   'index.html',
   'manifest.webmanifest',
   'versione.js',
+  'dati/archivio.js',
+  'dati/importazione.js',
+  'dati/impronta.js',
+  'dati/salvataggio.js',
   'engine/calendario.js',
   'engine/cashflow.js',
   'engine/espressioni.js',
   'engine/soldi.js',
   'excel/celle.js',
+  'excel/confronto.js',
   'excel/importa.js',
   'excel/layout.js',
   'font/inter-latin.woff2',
@@ -26,6 +31,7 @@ const FILE = [
   'icone/icona-maskable-512.png',
   'ui/aggiornamento.js',
   'ui/app.js',
+  'ui/dati.js',
   'ui/icone.js',
   'ui/schermate.js',
   'ui/stile.css',

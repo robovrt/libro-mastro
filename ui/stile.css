@@ -117,4 +117,22 @@ a { color: inherit; text-decoration: none; }
 }
 .nuova-versione button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--blu); color: var(--su-blu); font-weight: 600; }
 
+/* ---------- tasti e avvisi (Impostazioni → Dati) ---------- */
+.tasto {
+  min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px;
+  background: var(--blu); color: var(--su-blu); font-weight: 600;
+}
+.tasto.secondario { background: transparent; color: var(--testo); border: 1px solid var(--card-bordo); }
+.tasto:disabled { opacity: .45; }
+.tasti { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.impronta { font-family: ui-monospace, "Roboto Mono", monospace; letter-spacing: .04em; }
+.nome-file { overflow-wrap: anywhere; }
+.lbl.spazio { margin-top: 6px; }
+.mesi { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; }
+.avviso-ok, .avviso-errore, .avviso-attenzione { font-size: 15px; padding: 10px 12px; border-radius: 12px; border: 1px solid; }
+.avviso-ok { color: var(--pos); border-color: var(--pos); }
+.avviso-errore { color: var(--neg); border-color: var(--neg); }
+.avviso-attenzione { color: var(--avviso); border-color: var(--avviso); }
+code { font-size: .92em; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

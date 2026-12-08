@@ -3,7 +3,7 @@ import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
 import { applicaTema, seguiTelefono } from './tema.js';
 import { registraServiceWorker } from './aggiornamento.js';
 import { Icona } from './icone.js';
-import { SCHEDE, IMPOSTAZIONI, InArrivo, Impostazioni } from './schermate.js';
+import { SCHEDE, IMPOSTAZIONI, InArrivo, PaginaImpostazioni } from './schermate.js';
 
 const SCHERMATE = [...SCHEDE, IMPOSTAZIONI];
 /** La schermata si legge dall'indirizzo (#mese, #buste, …): così il tasto Indietro del telefono funziona. */
@@ -47,7 +47,7 @@ function App({ suNuovaVersione }) {
         ${id !== 'impostazioni' && html`<a class="tasto-icona" href="#impostazioni" aria-label="Impostazioni">${Icona.impostazioni()}</a>`}
       </header>
       <main class="schermata">
-        ${id === 'impostazioni' ? html`<${Impostazioni} />` : html`<${InArrivo} scheda=${schermata} />`}
+        ${id === 'impostazioni' ? html`<${PaginaImpostazioni} />` : html`<${InArrivo} scheda=${schermata} />`}
       </main>
       <${NuovaVersione} aggiorna=${aggiorna} />
       <${Barra} attiva=${id} />

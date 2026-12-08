@@ -1,5 +1,6 @@
-// Schermate dell'app. Nella versione 0.2 sono segnaposto: ognuna dice in quale versione arriva (SPEC §12).
+// Schermate dell'app. Le schede della barra sono ancora segnaposto: ognuna dice in quale versione arriva (SPEC §12).
 import { html, useState } from '../vendor/preact-htm.js';
+import { Dati } from './dati.js';
 import { TEMI, leggiScelta, salvaScelta } from './tema.js';
 import { disponibileSenzaRete } from './aggiornamento.js';
 import { VERSIONE } from '../versione.js';
@@ -19,7 +20,7 @@ export function InArrivo({ scheda }) {
     <section class="card in-arrivo">
       <p class="lbl">In arrivo · versione ${scheda.versione}</p>
       <p>${scheda.testo}</p>
-      ${scheda.id === 'mese' && html`<p class="sec">Prima serve l'import del file Excel, che arriva con la versione 0.3.</p>`}
+      ${scheda.id === 'mese' && html`<p class="sec">Intanto puoi importare il file Excel: Impostazioni → Dati.</p>`}
     </section>`;
 }
 
@@ -41,4 +42,9 @@ export function Impostazioni() {
       <div class="riga"><span>Senza rete</span><span class=${offline ? 'pos' : 'sec'}>${offline ? 'Sì, app salvata sul telefono' : 'Non ancora'}</span></div>
       <p class="sec">I dati restano solo su questo telefono: nessun server, nessun tracciamento.</p>
     </section>`;
+}
+
+/** Impostazioni: prima i dati (import, backup), poi aspetto e informazioni. */
+export function PaginaImpostazioni() {
+  return html`<${Dati} /><${Impostazioni} />`;
 }

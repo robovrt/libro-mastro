@@ -86,8 +86,8 @@ export function celleCalcolate(libro, ris, { meseCorrente } = {}) {
 
   // Saldi e quadratura
   const conti = [...libro.conti].sort((x, y) => x.ordine - y.ordine);
-  conti.forEach((k) => set('C', CF.primoSaldo + k.ordine, euro(k.saldo)));
-  const totaleSaldi = somma(conti.map((k) => k.saldo));
+  conti.forEach((k) => set('C', CF.primoSaldo + k.ordine, euro(k.saldoApertura)));
+  const totaleSaldi = somma(conti.map((k) => k.saldoApertura));
   set('C', CF.quadratura, euro(totaleSaldi));
   const corrente = ris.periodi.find((p) => p.chiave === meseCorrente);
   if (corrente) set('B', CF.quadratura, testoQuadratura(quadratura(corrente, totaleSaldi)));
