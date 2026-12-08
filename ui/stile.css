@@ -52,6 +52,8 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { background: var(--sfondo); color: var(--testo); min-height: 100%; }
+/* Dimensione fissa (SPEC §13): scorrimento sì, pizzico e doppio tocco no; niente ingrandimento automatico del testo. */
+html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   font-family: "Inter", system-ui, Roboto, -apple-system, "Segoe UI", sans-serif;
   font-size: 17px; line-height: 1.4; overscroll-behavior: none;
@@ -206,6 +208,7 @@ code { font-size: .92em; }
 .campo {
   width: 100%; min-height: 48px; padding: 0 12px; border-radius: 12px;
   background: var(--sfondo); border: 1px solid var(--card-bordo); color: var(--testo);
+  font-size: 16px; /* almeno 16 px: il campo non fa zoom quando riceve il focus */
 }
 .campo-etichetta { display: grid; gap: 4px; font-size: 12px; color: var(--testo-2); }
 .tastierino { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
