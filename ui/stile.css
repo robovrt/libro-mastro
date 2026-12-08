@@ -1,6 +1,7 @@
 /* Libro Mastro: stile unico, tema chiaro e scuro (attributo data-tema su <html>, vedi ui/tema.js). */
 
-/* Font incluso nell'app (funziona senza rete). Inter, licenza SIL OFL 1.1: font/LICENSE-inter.txt */
+/* Font inclusi nell'app (funzionano senza rete), licenza SIL OFL 1.1: font/LICENSE-inter.txt, font/LICENSE-space-grotesk.txt.
+   Inter per il testo, Space Grotesk per titoli e numeri grandi (SPEC §13). */
 @font-face {
   font-family: "Inter";
   src: url("../font/inter-latin.woff2") format("woff2");
@@ -8,38 +9,46 @@
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("../font/space-grotesk-latin.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
 
+/* Colori dello stile "Cruscotto chiaro" (SPEC §13): accento verde petrolio, arancio per negativo o sforato. */
 :root, [data-tema="scuro"] {
   color-scheme: dark;
-  --sfondo: #000000;
-  --card: #161b24;
-  --card-bordo: #222a37;
-  --testo: #e8ecf2;
-  --testo-2: #8b97a9;
-  --barra: #0b0e14;
-  --neg: #fb923c;
+  --sfondo: #0b0f14;
+  --card: #151a21;
+  --card-bordo: #1f2631;
+  --testo: #e7eaee;
+  --testo-2: #9aa3af;
+  --barra: #151a21;
+  --neg: #f59e0b;
   --pos: #34d399;
-  --blu: #3b82f6;
-  --blu-chiaro: #93c5fd;
-  --su-blu: #ffffff;
-  --avviso: #fbbf24;
+  --accento: #14b8a6;
+  --su-accento: #042f2e;
+  --traccia: #263040;
+  --avviso: #f59e0b;
 }
 [data-tema="chiaro"] {
   color-scheme: light;
   --sfondo: #f4f5f7;
   --card: #ffffff;
-  --card-bordo: #e2e5ea;
+  --card-bordo: #e5e7eb;
   --testo: #111827;
-  --testo-2: #5b6576;
+  --testo-2: #5b6472;
   --barra: #ffffff;
-  --neg: #c2410c;
+  --neg: #b4530a;
   --pos: #047857;
-  --blu: #2563eb;
-  --blu-chiaro: #1d4ed8;
-  --su-blu: #ffffff;
-  --avviso: #b45309;
+  --accento: #0f766e;
+  --su-accento: #ffffff;
+  --traccia: #e5e7eb;
+  --avviso: #b4530a;
 }
-:root { --raggio: 20px; --veloce: 160ms; --alt-barra: 72px; }
+:root { --raggio: 20px; --veloce: 160ms; --alt-barra: 72px; --font-titoli: "Space Grotesk", "Inter", system-ui, sans-serif; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { background: var(--sfondo); color: var(--testo); min-height: 100%; }
@@ -61,7 +70,7 @@ a { color: inherit; text-decoration: none; }
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: calc(14px + env(safe-area-inset-top)) 18px 10px;
 }
-.testata h1 { font-size: 24px; font-weight: 650; letter-spacing: -0.01em; }
+.testata h1 { font-family: var(--font-titoli); font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
 .schermata {
   display: grid; gap: 14px;
   padding: 4px 14px calc(var(--alt-barra) + 28px + env(safe-area-inset-bottom));
@@ -89,7 +98,7 @@ a { color: inherit; text-decoration: none; }
 /* ---------- barra in basso ---------- */
 .barra {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
+  display: grid; grid-template-columns: repeat(4, 1fr); align-items: end;
   max-width: 560px; margin: 0 auto;
   height: calc(var(--alt-barra) + env(safe-area-inset-bottom));
   padding: 0 6px env(safe-area-inset-bottom);
@@ -99,28 +108,23 @@ a { color: inherit; text-decoration: none; }
   display: grid; justify-items: center; gap: 2px; padding: 10px 0 10px;
   color: var(--testo-2); font-size: 12px; font-weight: 500; transition: color var(--veloce);
 }
-.scheda.attiva { color: var(--blu-chiaro); font-weight: 650; }
-.scheda .tondo { display: grid; place-items: center; width: 32px; height: 28px; }
-.scheda.centrale .tondo {
-  width: 56px; height: 56px; margin-top: -26px; border-radius: 50%;
-  background: var(--blu); color: var(--su-blu); box-shadow: 0 4px 14px rgb(0 0 0 / .3);
-}
-.scheda.centrale .icona { width: 28px; height: 28px; stroke-width: 2.2; }
-.scheda.centrale.attiva .tondo { box-shadow: 0 0 0 3px var(--sfondo), 0 0 0 5px var(--blu); }
+.scheda.attiva { color: var(--accento); font-weight: 650; }
+.scheda .tondo { display: grid; place-items: center; width: 56px; height: 30px; border-radius: 15px; transition: background var(--veloce); }
+.scheda.attiva .tondo { background: color-mix(in srgb, var(--accento) 14%, transparent); }
 
 /* ---------- avviso versione nuova ---------- */
 .nuova-versione {
   position: fixed; left: 12px; right: 12px; z-index: 11; max-width: 536px; margin: 0 auto;
   bottom: calc(var(--alt-barra) + 14px + env(safe-area-inset-bottom));
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 12px 12px 12px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--blu);
+  padding: 12px 12px 12px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--accento);
 }
-.nuova-versione button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--blu); color: var(--su-blu); font-weight: 600; }
+.nuova-versione button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--accento); color: var(--su-accento); font-weight: 600; }
 
 /* ---------- tasti e avvisi (Impostazioni → Dati) ---------- */
 .tasto {
   min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px;
-  background: var(--blu); color: var(--su-blu); font-weight: 600;
+  background: var(--accento); color: var(--su-accento); font-weight: 600;
 }
 .tasto.secondario { background: transparent; color: var(--testo); border: 1px solid var(--card-bordo); }
 .tasto:disabled { opacity: .45; }
@@ -134,5 +138,58 @@ a { color: inherit; text-decoration: none; }
 .avviso-errore { color: var(--neg); border-color: var(--neg); }
 .avviso-attenzione { color: var(--avviso); border-color: var(--avviso); }
 code { font-size: .92em; }
+
+/* ---------- schermata Mese (SPEC §13) ---------- */
+.grande { font-family: var(--font-titoli); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.azioni { display: flex; align-items: center; gap: 8px; }
+.tasto-piu {
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+  background: var(--accento); color: var(--su-accento);
+}
+.tasto-piu .icona { width: 26px; height: 26px; stroke-width: 2.2; }
+.naviga-mese { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 6px; margin-top: -4px; }
+.naviga-mese button {
+  width: 48px; height: 40px; border: 1px solid var(--card-bordo); border-radius: 14px;
+  background: var(--card); color: var(--testo); font-size: 22px; line-height: 1;
+}
+.naviga-mese button:disabled { opacity: .35; }
+.naviga-mese p { text-align: center; font-size: 14px; color: var(--testo-2); }
+
+.principale { grid-template-columns: auto 1fr; align-items: center; gap: 18px; }
+.anello { position: relative; width: 118px; height: 118px; }
+.anello svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.anello circle { fill: none; stroke-width: 11; }
+.anello .traccia { stroke: var(--traccia); }
+.anello .pieno { stroke: var(--accento); stroke-linecap: round; transition: stroke-dasharray 400ms; }
+.anello.sforato .pieno { stroke: var(--neg); }
+.anello-testo { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.anello-testo .grande { font-size: 26px; line-height: 1; }
+.anello-testo span:last-child { font-size: 12px; color: var(--testo-2); margin-top: 2px; }
+.valori { display: grid; gap: 4px; min-width: 0; }
+.valori .grande { font-size: 32px; line-height: 1.1; }
+.badge {
+  justify-self: start; margin-top: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: color-mix(in srgb, var(--pos) 14%, transparent); color: var(--pos);
+}
+.badge.attenzione { background: color-mix(in srgb, var(--neg) 14%, transparent); color: var(--neg); }
+
+.grafico {
+  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px;
+  height: 120px; margin-top: 22px; align-items: end; border-bottom: 1px solid var(--card-bordo);
+}
+.colonna { position: relative; min-height: 3px; border-radius: 8px 8px 3px 3px; background: var(--accento); }
+.colonna.futura { background: var(--traccia); }
+.colonna .importo { position: absolute; bottom: 100%; left: 0; right: 0; text-align: center; padding-bottom: 2px; font-size: 12px; color: var(--testo-2); }
+.nomi-sett { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; text-align: center; font-size: 12px; font-weight: 600; color: var(--testo-2); }
+.media { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--testo-2); opacity: .85; pointer-events: none; }
+.media span { position: absolute; right: 0; bottom: 2px; font-size: 11px; color: var(--testo-2); background: var(--card); padding: 0 4px; border-radius: 4px; }
+
+.categoria { display: grid; gap: 6px; }
+.categoria .riga span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.traccia-barra { height: 8px; border-radius: 4px; background: var(--traccia); overflow: hidden; }
+.traccia-barra div { height: 100%; border-radius: 4px; background: var(--accento); }
+.categoria.sforata .traccia-barra div { background: var(--neg); }
+.etichetta-sforata { font-size: 12px; font-weight: 600; color: var(--neg); margin-left: 6px; }
+.riga.totale { border-top: 1px solid var(--card-bordo); padding-top: 8px; font-weight: 650; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

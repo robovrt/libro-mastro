@@ -8,7 +8,7 @@ export const TEMI = [
 ];
 export const CHIAVE_TEMA = 'libro-mastro.tema';
 /** Colore della barra di sistema del telefono, uguale allo sfondo dell'app (vedi stile.css). */
-export const COLORE_BARRA = { chiaro: '#f4f5f7', scuro: '#000000' };
+export const COLORE_BARRA = { chiaro: '#f4f5f7', scuro: '#0b0f14' };
 
 /** Scelta salvata, o "sistema" se manca o non è valida. */
 export const sceltaValida = (s) => (TEMI.some((t) => t.id === s) ? s : 'sistema');

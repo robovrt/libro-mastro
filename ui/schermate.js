@@ -1,18 +1,19 @@
-// Schermate dell'app. Le schede della barra sono ancora segnaposto: ognuna dice in quale versione arriva (SPEC §12).
+// Schermate dell'app. Il Mese è in ui/mese.js; le altre sono ancora segnaposto: ognuna dice in quale versione arriva (SPEC §12).
 import { html, useState } from '../vendor/preact-htm.js';
 import { Dati } from './dati.js';
 import { TEMI, leggiScelta, salvaScelta } from './tema.js';
 import { disponibileSenzaRete } from './aggiornamento.js';
 import { VERSIONE } from '../versione.js';
 
-/** Schede della barra in basso, nell'ordine in cui compaiono. "spesa" è il tasto centrale. */
+/** Schede della barra in basso, nell'ordine in cui compaiono (SPEC §13). */
 export const SCHEDE = [
-  { id: 'mese', nome: 'Mese', titolo: 'Mese', versione: '0.4', testo: 'Entrate, residuo, € al giorno e quadratura del mese.' },
+  { id: 'mese', nome: 'Mese', titolo: 'Mese', versione: '0.4', testo: 'Budget speso, disponibile, € al giorno e quadratura del mese.' },
   { id: 'buste', nome: 'Buste', titolo: 'Buste e fisse', versione: '0.6', testo: 'Budget delle buste, uscite fisse da spuntare e avviso di fine mese.' },
-  { id: 'spesa', nome: 'Spesa', titolo: 'Nuova spesa', versione: '0.5', testo: 'Inserimento veloce di una spesa: importo, voce, conto, nota.' },
   { id: 'movimenti', nome: 'Movimenti', titolo: 'Movimenti', versione: '0.7', testo: 'Elenco delle spese, con ricerca e modifica.' },
   { id: 'patrimonio', nome: 'Patrimonio', titolo: 'Patrimonio', versione: '0.8', testo: 'Investimenti, storico del patrimonio e quadratura conto per conto.' },
 ];
+/** Nuova spesa: si apre dal tasto "+" accanto al titolo del Mese, non dalla barra. */
+export const NUOVA_SPESA = { id: 'spesa', titolo: 'Nuova spesa', versione: '0.5', testo: 'Inserimento veloce di una spesa: importo, voce, conto, nota.' };
 export const IMPOSTAZIONI = { id: 'impostazioni', titolo: 'Impostazioni' };
 
 export function InArrivo({ scheda }) {
@@ -20,7 +21,6 @@ export function InArrivo({ scheda }) {
     <section class="card in-arrivo">
       <p class="lbl">In arrivo · versione ${scheda.versione}</p>
       <p>${scheda.testo}</p>
-      ${scheda.id === 'mese' && html`<p class="sec">Intanto puoi importare il file Excel: Impostazioni → Dati.</p>`}
     </section>`;
 }
 

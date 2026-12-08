@@ -3,9 +3,10 @@ import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
 import { applicaTema, seguiTelefono } from './tema.js';
 import { registraServiceWorker } from './aggiornamento.js';
 import { Icona } from './icone.js';
-import { SCHEDE, IMPOSTAZIONI, InArrivo, PaginaImpostazioni } from './schermate.js';
+import { SCHEDE, NUOVA_SPESA, IMPOSTAZIONI, InArrivo, PaginaImpostazioni } from './schermate.js';
+import { Mese } from './mese.js';
 
-const SCHERMATE = [...SCHEDE, IMPOSTAZIONI];
+const SCHERMATE = [...SCHEDE, NUOVA_SPESA, IMPOSTAZIONI];
 /** La schermata si legge dall'indirizzo (#mese, #buste, …): così il tasto Indietro del telefono funziona. */
 const daIndirizzo = () => SCHERMATE.find((s) => `#${s.id}` === location.hash)?.id ?? 'mese';
 
@@ -13,9 +14,9 @@ function Barra({ attiva }) {
   return html`
     <nav class="barra" aria-label="Schermate">
       ${SCHEDE.map((s) => html`
-        <a href=${`#${s.id}`} class=${`scheda${s.id === 'spesa' ? ' centrale' : ''}${s.id === attiva ? ' attiva' : ''}`}
+        <a href=${`#${s.id}`} class=${`scheda${s.id === attiva ? ' attiva' : ''}`}
           aria-current=${s.id === attiva ? 'page' : undefined}>
-          <span class="tondo">${s.id === 'spesa' ? Icona.piu() : Icona[s.id]()}</span>
+          <span class="tondo">${Icona[s.id]()}</span>
           <span class="nome">${s.nome}</span>
         </a>`)}
     </nav>`;
@@ -42,13 +43,14 @@ function App({ suNuovaVersione }) {
   const schermata = SCHERMATE.find((s) => s.id === id);
   return html`
     <div class="app">
-      <header class="testata">
-        <h1>${schermata.titolo}</h1>
-        ${id !== 'impostazioni' && html`<a class="tasto-icona" href="#impostazioni" aria-label="Impostazioni">${Icona.impostazioni()}</a>`}
-      </header>
-      <main class="schermata">
-        ${id === 'impostazioni' ? html`<${PaginaImpostazioni} />` : html`<${InArrivo} scheda=${schermata} />`}
-      </main>
+      ${id === 'mese' ? html`<${Mese} />` : html`
+        <header class="testata">
+          <h1>${schermata.titolo}</h1>
+          ${id !== 'impostazioni' && html`<a class="tasto-icona" href="#impostazioni" aria-label="Impostazioni">${Icona.impostazioni()}</a>`}
+        </header>
+        <main class="schermata">
+          ${id === 'impostazioni' ? html`<${PaginaImpostazioni} />` : html`<${InArrivo} scheda=${schermata} />`}
+        </main>`}
       <${NuovaVersione} aggiorna=${aggiorna} />
       <${Barra} attiva=${id} />
     </div>`;
