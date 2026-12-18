@@ -80,7 +80,15 @@ a { color: inherit; text-decoration: none; }
   padding: 4px 14px calc(var(--alt-barra) + 28px + env(safe-area-inset-bottom));
 }
 .card { background: var(--card); border: 1px solid var(--card-bordo); border-radius: var(--raggio); padding: 16px 18px; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
-.lbl { font-size: 12px; color: var(--testo-2); text-transform: uppercase; letter-spacing: .1em; font-weight: 600; }
+/* Titoli delle sezioni: etichetta a pillola (scelta dell'utente, 0.12.1). I sotto-titoli dentro una scheda (.lbl.spazio) restano semplici. */
+.lbl {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700;
+  justify-self: start; width: fit-content; max-width: 100%; padding: 5px 11px; border-radius: 999px; overflow-wrap: anywhere;
+  color: var(--accento); background: color-mix(in srgb, var(--accento) 13%, transparent);
+}
+.riga > .lbl { align-self: center; }
+.importo-spesa .lbl { justify-self: center; }
+.lbl.spazio { padding: 0; background: none; color: var(--testo-2); font-weight: 600; letter-spacing: .1em; }
 .riga { display: flex; justify-content: space-between; gap: 12px; }
 .in-arrivo p:not(.lbl):not(.sec) { font-size: 19px; }
 
