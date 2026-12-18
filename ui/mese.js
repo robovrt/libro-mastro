@@ -12,6 +12,7 @@ import { Icona } from './icone.js';
 import { AvvisoNuovoAnno } from './nuovoanno.js';
 import { PromemoriaBackup } from './promemoria.js';
 import { RiquadroBollette } from './bollette.js';
+import { RiquadroAbbonamenti } from './abbonamenti.js';
 import { RiquadroAppunti } from './appunti.js';
 import { testoErrore, GENERICO } from '../engine/errori.js';
 
@@ -160,6 +161,7 @@ export function Mese() {
       <${Categorie} r=${r} />
       <${RiquadroAppunti} libro=${stato.libro} />
       <${RiquadroBollette} libro=${stato.libro} />
+      <${RiquadroAbbonamenti} libro=${stato.libro} oggi=${stato.oggi} />
       <${Periodo} r=${r} />
     </main>`;
 }

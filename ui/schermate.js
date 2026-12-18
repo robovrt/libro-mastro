@@ -33,6 +33,9 @@ export const NUOVO_ANNO = { id: 'nuovo-anno', titolo: 'Anno nuovo' };
 /** Bollette energia (SPEC §2.24): dal riquadro del Mese. */
 export const BOLLETTE = { id: 'bollette', titolo: 'Bollette energia' };
 export const BOLLETTA = { id: 'bolletta', titolo: 'Bolletta' };
+/** Abbonamenti (SPEC §2.25): dal riquadro del Mese. */
+export const ABBONAMENTI = { id: 'abbonamenti', titolo: 'Abbonamenti' };
+export const ABBONAMENTO = { id: 'abbonamento', titolo: 'Abbonamento' };
 
 export function InArrivo({ scheda }) {
   return html`
