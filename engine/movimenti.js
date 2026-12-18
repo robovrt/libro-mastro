@@ -85,7 +85,8 @@ export function elencoMovimenti(libro, mese, { filtro = 'tutti', cerca = '', cat
     perGiorno.get(m.data).push(riga);
   }
   const giorni = [...perGiorno].sort(([a], [b]) => (a < b ? 1 : -1))
-    .map(([data, righe]) => ({ data, totale: somma(righe.map((r) => r.mia)), righe }));
+    // dentro il giorno l'ultimo registrato in cima: le spese nuove si aggiungono in fondo al libro (SPEC §2.12)
+    .map(([data, righe]) => ({ data, totale: somma(righe.map((r) => r.mia)), righe: righe.reverse() }));
   const filtrato = filtro !== 'tutti' || !!testo || !!categoria;
   return {
     mese, precedente: mesi[i - 1] ?? null, successivo: mesi[i + 1] ?? null, fuoriCashFlow: fuoriCashFlow(libro, mese),
