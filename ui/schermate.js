@@ -36,6 +36,8 @@ export const BOLLETTA = { id: 'bolletta', titolo: 'Bolletta' };
 /** Abbonamenti (SPEC §2.25): dal riquadro del Mese. */
 export const ABBONAMENTI = { id: 'abbonamenti', titolo: 'Abbonamenti' };
 export const ABBONAMENTO = { id: 'abbonamento', titolo: 'Abbonamento' };
+/** Grafici e statistiche (SPEC §2.26): dal riquadro del Mese. */
+export const STATISTICHE = { id: 'statistiche', titolo: 'Statistiche' };
 
 export function InArrivo({ scheda }) {
   return html`

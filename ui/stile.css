@@ -348,3 +348,27 @@ select.campo:disabled { opacity: .55; }
 
 /* ---------- Bollette (SPEC §2.24) ---------- */
 .bolletta .destra { display: grid; justify-items: end; text-align: right; flex: none; }
+
+/* ---------- Grafici e statistiche (SPEC §2.26) ---------- */
+.grafico { width: 100%; height: auto; display: block; }
+.grafico text { font-size: 10px; fill: var(--testo-2); }
+.grafico .asse { stroke: var(--card-bordo); stroke-width: 1; }
+.grafico rect { rx: 2; }
+.grafico .b-entrate { fill: var(--pos); }
+.grafico .b-uscite { fill: var(--avviso); }
+.grafico .b-variabili { fill: var(--accento); }
+.grafico .negativo { fill: var(--neg); }
+.grafico .futuro { opacity: .35; }
+.grafico.linea polyline { fill: none; stroke: var(--accento); stroke-width: 2; }
+.grafico.linea circle { fill: var(--accento); }
+.legenda { font-size: 12px; color: var(--testo-2); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.legenda .punto { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.legenda .b-entrate { background: var(--pos); }
+.legenda .b-uscite { background: var(--avviso); }
+.categoria-stat { display: grid; gap: 4px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--card-bordo); padding: 10px 0; cursor: pointer; }
+.categoria-stat .nome { min-width: 0; overflow-wrap: anywhere; }
+.categoria-stat .traccia-barra { display: block; }
+.categoria-stat .traccia-barra span { display: block; height: 100%; border-radius: 4px; background: var(--accento); }
+.categoria-stat.scelta .nome { color: var(--accento); font-weight: 650; }
+.confronto-cat { display: grid; gap: 2px; padding: 6px 0; border-top: 1px solid var(--card-bordo); }
+.confronto-cat .nome { overflow-wrap: anywhere; }
