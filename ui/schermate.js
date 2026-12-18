@@ -5,6 +5,8 @@ import { Dati } from './dati.js';
 import { TEMI, leggiScelta, salvaScelta } from './tema.js';
 import { disponibileSenzaRete } from './aggiornamento.js';
 import { VERSIONE } from '../versione.js';
+import { IlLibro } from './impostazioni.js';
+import { EsportaExcel } from './esporta.js';
 
 /** Schede della barra in basso, nell'ordine in cui compaiono (SPEC §13). */
 export const SCHEDE = [
@@ -17,6 +19,11 @@ export const SCHEDE = [
 export const NUOVA_SPESA = { id: 'spesa', titolo: 'Nuova spesa', versione: '0.5', testo: 'Inserimento veloce di una spesa: importo, voce, conto, nota.' };
 /** Entrata: si apre dal "+" del Mese (nuova) o da Patrimonio (modifica) (SPEC §2.13). */
 export const ENTRATA = { id: 'entrata', titolo: 'Nuova entrata' };
+/** Trasferimento tra i propri conti (SPEC §2.16) e attivazione del cointestato (§7). */
+export const TRASFERIMENTO = { id: 'trasferimento', titolo: 'Nuovo trasferimento' };
+export const COINTESTATO = { id: 'cointestato', titolo: 'Conto cointestato' };
+/** Appunti (SPEC §2.19): dal riquadro del Mese. */
+export const APPUNTI = { id: 'appunti', titolo: 'Appunti' };
 /** Modifica di un movimento o rimborso nuovo: si apre dalla schermata Movimenti (SPEC §2.12). */
 export const MOVIMENTO = { id: 'movimento', titolo: 'Modifica movimento' };
 export const IMPOSTAZIONI = { id: 'impostazioni', titolo: 'Impostazioni' };
@@ -49,7 +56,7 @@ export function Impostazioni() {
     </section>`;
 }
 
-/** Impostazioni: prima i dati (import, backup), poi aspetto e informazioni. */
+/** Impostazioni: prima i dati (import, backup), poi il libro (§2.17), aspetto e informazioni. */
 export function PaginaImpostazioni() {
-  return html`<${Dati} /><${Impostazioni} />`;
+  return html`<${Dati} /><${EsportaExcel} /><${IlLibro} /><${Impostazioni} />`;
 }

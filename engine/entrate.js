@@ -21,7 +21,7 @@ const CAMPI = ['data', 'mese', 'tipo', 'importo', 'conto', 'nota'];
 
 export const entrateManuali = (libro) => (libro?.entrate ?? []).filter((e) => e.origine === MANUALE);
 /** Entrate registrate sul telefono (§2.11): inserite a mano, oppure del file segnate arrivate. */
-export const entrateDelTelefono = (libro) => (libro?.entrate ?? []).filter((e) => e.origine === MANUALE || e.modificata);
+export const entrateDelTelefono = (libro) => (libro?.entrate ?? []).filter((e) => e.origine === MANUALE || e.origine === 'cointestato' || e.modificata);
 export const stessaEntrata = (a, b) => CAMPI.every((k) => (a?.[k] ?? (k === 'nota' ? '' : null)) === (b?.[k] ?? (k === 'nota' ? '' : null)));
 
 /** Mesi di entrate del libro ("AAAA-MM"): gennaio … dicembre dell'anno. */
@@ -43,9 +43,11 @@ export function mesiPerData(libro, data) {
 /** "Conta nelle entrate di dicembre: paga le spese di gennaio" */
 export const descriviMese = (mese) => `Conta nelle entrate di ${nomeMese(mese).toLowerCase()}: paga le spese di ${nomeMese(aggiungiMesi(mese, 1)).toLowerCase()}`;
 
-/** Conto proposto: quello dell'ultima entrata a mano dello stesso tipo, altrimenti quello della Nuova spesa. */
+/** Conto proposto: quello fissato in Impostazioni per il tipo, poi quello dell'ultima entrata a mano dello stesso tipo, poi quello della Nuova spesa. */
 export function contoPredefinitoEntrata(libro, tipo) {
   const conti = contiPersonali(libro);
+  const fisso = libro.impostazioni?.contoEntrata?.[tipo];
+  if (conti.some((k) => k.id === fisso)) return fisso;
   const ultimo = entrateManuali(libro).filter((e) => e.tipo === tipo).at(-1)?.conto;
   return conti.find((k) => k.id === ultimo)?.id ?? contoPredefinito(libro);
 }
@@ -104,12 +106,12 @@ export function senzaEntrata(libro, id) {
  * si segnano con conto e giorno: entrano nel saldo atteso e nel ponte della quadratura.
  */
 export const entrateDaSegnare = (libro, oggi) => (libro?.entrate ?? [])
-  .filter((e) => e.origine !== MANUALE && !e.conto && e.mese === meseDi(oggi));
+  .filter((e) => e.origine === 'excel' && !e.conto && e.mese === meseDi(oggi));
 
 /** Segna arrivata un'entrata del file: conto e giorno d'arrivo (non nel futuro). L'importo resta quello del file. */
 export function conEntrataArrivata(libro, id, conto, data, oggi) {
   const e = libro.entrate.find((x) => x.id === id);
-  if (!e || e.origine === MANUALE) throw new Errore('Entrata del file non trovata.');
+  if (!e || e.origine !== 'excel') throw new Errore('Entrata del file non trovata.');
   if (!contiPersonali(libro).some((k) => k.id === conto)) throw new Errore('Scegli un conto.');
   const { da } = limitiDate(libro);
   if (!dataValida(data) || data < da || data > oggi) throw new Errore('Scegli il giorno in cui è arrivata: oggi o prima.');

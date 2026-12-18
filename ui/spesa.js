@@ -4,10 +4,12 @@ import { html, useState, useEffect } from '../vendor/preact-htm.js';
 import { leggiDati, aggiornaLibro, proteggiDati } from '../dati/archivio.js';
 import { oggiLocale } from '../dati/importazione.js';
 import {
-  premiTasto, importoDaTesto, testoDaImporto, vociFrequenti, contiPersonali, contoPredefinito, mesiDiSpesa, controllaSpesa,
+  premiTasto, importoDaTesto, testoDaImporto, vociFrequenti, contiSpesa, contoCointestato, contoPredefinito, mesiDiSpesa, controllaSpesa,
   creaSpesa, nuovoId, conSpesa, senzaSpesa, quantoResta, ultimeSpese, MANUALE,
 } from '../engine/spesa.js';
 import { haModificheManuali } from '../engine/buste.js';
+import { avvisoGiroconto } from '../engine/cointestato.js';
+import { quotaMia } from '../engine/cashflow.js';
 import { giorniDelMese } from '../engine/calendario.js';
 import { formattaEuro, inEuro } from '../engine/soldi.js';
 import { condividiBackup, scaricaBackup, useBackupPronto } from './condivisione.js';
@@ -98,18 +100,24 @@ export function ModuloSpesa({ libro, modo = 'nuova', originale = null, occupato,
   const [conto, setConto] = useState(() => (originale ? originale.conto : contoPredefinito(libro)));
   const [data, setData] = useState(originale?.data ?? oggiLocale());
   const [nota, setNota] = useState(originale?.nota ?? '');
+  const coint = contoCointestato(libro);
+  const [quota, setQuota] = useState(originale?.quota ?? coint?.quotaPredefinita ?? 0.5);
+  const [altraQuota, setAltraQuota] = useState(false);
 
   const conSegni = modo !== 'nuova';
   const delFile = originale && originale.origine !== MANUALE;
   const assoluto = testo === null ? Math.abs(originale.importo) : importoDaTesto(testo);
   const importo = conSegni && rimborso ? -assoluto : assoluto;
-  const campi = { importo, voce, conto, data, nota };
+  const suCointestato = !!coint && conto === coint.id;
+  const campi = { importo, voce, conto, data, nota, quota: suCointestato ? quota : null };
+  const avviso = avvisoGiroconto(libro, campi);
   const problemi = controllaSpesa(libro, campi, { rimborsi: conSegni, originale });
   // "Quanto resta" senza il movimento di prima: la modifica lo sostituisce.
   const base = originale ? { ...libro, movimenti: libro.movimenti.filter((m) => m.id !== originale.id) } : libro;
   const frequenti = vociFrequenti(libro);
   const altre = [...libro.vociVariabili].sort((a, b) => a.ordine - b.ordine);
-  const conti = contiPersonali(libro);
+  const conti = contiSpesa(libro);
+  const quote = [...new Set([coint?.quotaPredefinita ?? 0.5, 1])];
   const { da, a } = mesiDiSpesa(libro);
   const minimo = originale && originale.data < `${da}-01` ? originale.data : `${da}-01`;
   const mostrato = testo === null ? inEuro(assoluto).toLocaleString('it-IT', { maximumFractionDigits: 3 }) : testo || '0';
@@ -152,6 +160,17 @@ export function ModuloSpesa({ libro, modo = 'nuova', originale = null, occupato,
             <button type="button" role="radio" aria-checked=${k.id === conto} class=${k.id === conto ? 'attiva' : ''}
               onClick=${() => setConto(k.id)}>${k.nome}</button>`)}
         </div>`}
+        ${suCointestato && html`
+        <p class="lbl spazio">Tua quota</p>
+        <div class="scelte" role="radiogroup" aria-label="Tua quota" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          ${quote.map((q) => html`<button type="button" role="radio" aria-checked=${!altraQuota && quota === q} class=${!altraQuota && quota === q ? 'attiva' : ''}
+            onClick=${() => { setAltraQuota(false); setQuota(q); }}>${q === 1 ? 'Tutta mia' : `${Math.round(q * 100)}%`}</button>`)}
+          <button type="button" role="radio" aria-checked=${altraQuota} class=${altraQuota ? 'attiva' : ''} onClick=${() => setAltraQuota(true)}>Altra %</button>
+        </div>
+        ${altraQuota && html`<label class="campo-etichetta">Tua quota in %
+          <input class="campo" type="number" inputmode="numeric" min="1" max="100" value=${Math.round(quota * 100)}
+            onInput=${(ev) => setQuota(Math.min(100, Math.max(0, Number(ev.currentTarget.value) || 0)) / 100)} /></label>`}
+        ${importo !== 0 && html`<p class="sec">Nel Cash Flow conta la tua quota: <strong class="tnum">${euroConSegno(quotaMia({ importo, quota }))}</strong></p>`}`}
         <div class="tasti">
           <label class="campo-etichetta">Data
             <input class="campo" type="date" value=${data} min=${minimo} max=${giorniDelMese(a).at(-1)}
@@ -170,6 +189,7 @@ export function ModuloSpesa({ libro, modo = 'nuova', originale = null, occupato,
 
       ${errore && html`<p class="avviso-errore" role="status">${errore}</p>`}
       ${importo !== 0 && voce && problemi.length > 0 && html`<p class="avviso-attenzione">${problemi.join(' ')}</p>`}
+      ${avviso && html`<p class="avviso-attenzione">${avviso}</p>`}
       <button type="button" class="tasto registra" disabled=${occupato || problemi.length > 0} onClick=${() => onSalva(campi)}>
         ${t.salva} ${importo !== 0 ? euroConSegno(importo) : ''}
       </button>

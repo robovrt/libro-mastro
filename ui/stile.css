@@ -276,7 +276,8 @@ code { font-size: .92em; }
 /* ---------- Entrata e Patrimonio (SPEC §2.13, §2.14, §13) ---------- */
 .tasto-piu { border: 0; cursor: pointer; }
 .testata { flex-wrap: wrap; }
-.menu-piu { flex: 0 0 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.menu-piu { flex: 0 0 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.menu-piu .tasto { padding: 0 6px; font-size: 15px; }
 .tasto-link-badge { justify-self: start; text-decoration: none; display: grid; }
 .conto {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px;
@@ -288,3 +289,13 @@ code { font-size: .92em; }
 .voce-conto > :first-child, .fissa-conto .nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fissa-conto { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--card-bordo); grid-template-columns: minmax(0, 1fr); }
 .tasto-piccolo.aggiungi { color: var(--accento); display: grid; place-items: center; }
+.titolo-sezione { font-family: var(--font-titoli); font-size: 20px; font-weight: 700; margin: 8px 4px -4px; }
+.riga.valore { align-items: center; }
+.andamento { width: 100%; height: 64px; }
+.andamento polyline { fill: none; stroke: var(--accento); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.andamento circle { fill: var(--accento); }
+
+.campo.stretto { max-width: 55%; }
+.testo-lungo { min-height: 96px; resize: vertical; font: inherit; font-size: 16px; }
+.appunto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.appunto-breve { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--testo-2); }

@@ -5,6 +5,9 @@ import { somma, formattaEuro } from './soldi.js';
 import { speseManuali, contiPersonali } from './spesa.js';
 import { entrateDelTelefono } from './entrate.js';
 import { saldiReali } from './conti.js';
+import { valoriModificati } from './patrimonio.js';
+import { contoCointestato } from './spesa.js';
+import { impostazioniCambiate } from './impostazioni.js';
 import { movimentiModificati, eliminatiDelFile } from './movimenti.js';
 import { Errore } from './errori.js';
 
@@ -130,7 +133,9 @@ export function fisseModificate(libro) {
     Object.entries(p?.fisse ?? {}).filter(([, f]) => f?.modificata).map(([voce, fissa]) => ({ chiave, voce, fissa })));
 }
 
-/** C'è almeno una modifica fatta sul telefono (spesa, movimento, fissa, entrata a mano o saldo reale)? (§2.11) */
+/** C'è almeno una modifica fatta sul telefono (spesa, movimento, fissa, entrata, saldo reale, investimenti)? (§2.11) */
 export const haModificheManuali = (libro) => speseManuali(libro).length > 0 || movimentiModificati(libro).length > 0
   || eliminatiDelFile(libro).length > 0 || fisseModificate(libro).length > 0
-  || entrateDelTelefono(libro).length > 0 || saldiReali(libro).length > 0;
+  || entrateDelTelefono(libro).length > 0 || saldiReali(libro).length > 0 || valoriModificati(libro).length > 0
+  || (libro?.trasferimenti ?? []).length > 0 || !!(libro?.conti && contoCointestato(libro))
+  || impostazioniCambiate(libro).length > 0 || !!libro?.impostazioni || (libro?.appunti ?? []).length > 0;

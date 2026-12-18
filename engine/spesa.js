@@ -10,14 +10,14 @@ const MAX_DECIMALI = 2;
 export const MANUALE = 'manuale';
 
 /** Tastierino: aggiunge un tasto ('0'…'9', ',', '⌫') al testo dell'importo ("8,40"). */
-export function premiTasto(testo, tasto) {
+export function premiTasto(testo, tasto, { intere: maxIntere = MAX_INTERE } = {}) {
   if (tasto === '⌫') return testo.slice(0, -1);
   const [intere, decimali] = testo.split(',');
   if (tasto === ',') return decimali !== undefined ? testo : `${intere || '0'},`;
   if (!/^\d$/.test(tasto)) return testo;
   if (decimali !== undefined) return decimali.length < MAX_DECIMALI ? testo + tasto : testo;
   if (intere === '0') return tasto;
-  return intere.length < MAX_INTERE ? testo + tasto : testo;
+  return intere.length < maxIntere ? testo + tasto : testo;
 }
 
 /** "8,4" → 8400 millesimi; testo vuoto → 0. */
@@ -46,8 +46,12 @@ export function vociFrequenti(libro, n = 8) {
   return [...libro.vociVariabili].sort((a, b) => (conta.get(b.id) ?? 0) - (conta.get(a.id) ?? 0) || perOrdine(a, b)).slice(0, n);
 }
 
-/** Conti tra cui scegliere: i personali, nell'ordine del file (il cointestato arriva alla 0.9). */
+/** Conti personali, nell'ordine del file. */
 export const contiPersonali = (libro) => libro.conti.filter((k) => (k.tipo ?? 'personale') === 'personale').sort(perOrdine);
+/** Il conto cointestato, se attivato (§7). */
+export const contoCointestato = (libro) => libro.conti.find((k) => k.tipo === 'cointestato') ?? null;
+/** Conti per le spese: i personali e, se attivo, il cointestato. */
+export const contiSpesa = (libro) => [...contiPersonali(libro), ...(contoCointestato(libro) ? [contoCointestato(libro)] : [])];
 
 export const speseManuali = (libro) => libro.movimenti.filter((m) => m.origine === MANUALE);
 
@@ -55,7 +59,7 @@ export const speseManuali = (libro) => libro.movimenti.filter((m) => m.origine =
 export function contoPredefinito(libro) {
   const conti = contiPersonali(libro);
   const ultimo = speseManuali(libro).at(-1)?.conto;
-  return conti.find((k) => k.id === ultimo)?.id ?? conti[0]?.id ?? null;
+  return (ultimo && contiSpesa(libro).find((k) => k.id === ultimo)?.id) || conti[0]?.id || null;
 }
 
 /** Primo e ultimo mese di spesa del libro ("AAAA-MM"). */
@@ -73,7 +77,7 @@ const LIMITE = 10 ** MAX_INTERE * UNITA; // 7 cifre intere, come il tastierino
  * Opzioni per la schermata Movimenti (§2.12): `rimborsi` ammette importi negativi; `originale` è il movimento che si
  * modifica: se viene dal file il conto resta il suo ("da assegnare"), e la sua data resta valida anche fuori dal libro.
  */
-export function controllaSpesa(libro, { importo, voce, conto, data }, { rimborsi = false, originale = null } = {}) {
+export function controllaSpesa(libro, { importo, voce, conto, data, quota = null }, { rimborsi = false, originale = null } = {}) {
   const errori = [];
   if (!Number.isInteger(importo) || Math.abs(importo) >= LIMITE || (rimborsi ? importo === 0 : importo <= 0)) {
     errori.push(rimborsi ? 'Scrivi un importo diverso da zero.' : 'Scrivi un importo maggiore di zero.');
@@ -81,7 +85,12 @@ export function controllaSpesa(libro, { importo, voce, conto, data }, { rimborsi
   if (!libro.vociVariabili.some((v) => v.id === voce)) errori.push('Scegli una voce.');
   if (originale && originale.origine !== MANUALE) {
     if ((conto ?? null) !== (originale.conto ?? null)) errori.push('Il conto dei movimenti del file resta "da assegnare": è già compreso nel saldo di apertura.');
-  } else if (!contiPersonali(libro).some((k) => k.id === conto)) errori.push('Scegli un conto.');
+  } else if (!contiSpesa(libro).some((k) => k.id === conto)) errori.push('Scegli un conto.');
+  const coint = contoCointestato(libro);
+  if (coint && conto === coint.id) {
+    if (typeof quota !== 'number' || !(quota > 0 && quota <= 1)) errori.push('Scegli la tua quota: più di 0 e al massimo 100%.');
+    if (dataValida(data) && data < (coint.dataApertura ?? '')) errori.push('Il conto cointestato è attivo da una data successiva.');
+  } else if (quota != null) errori.push('La quota vale solo per il conto cointestato.');
   if (!dataValida(data)) errori.push('La data non è valida.');
   else if (!(originale && data === originale.data)) {
     const { da, a } = mesiDiSpesa(libro);
@@ -95,8 +104,8 @@ export function controllaSpesa(libro, { importo, voce, conto, data }, { rimborsi
 export function creaSpesa(libro, campi, { id, rimborsi = false }) {
   const errori = controllaSpesa(libro, campi, { rimborsi });
   if (errori.length) throw new Errore(errori.join(' '));
-  const { data, voce, importo, conto, nota = '' } = campi;
-  return { id, data, voce, importo, conto, nota: nota.trim(), origine: MANUALE, rif: null };
+  const { data, voce, importo, conto, nota = '', quota = null } = campi;
+  return { id, data, voce, importo, conto, nota: nota.trim(), origine: MANUALE, rif: null, ...(quota != null ? { quota } : {}) };
 }
 
 /** Identificativo nuovo per una spesa manuale. */
@@ -118,10 +127,10 @@ export const ultimeSpese = (libro, n = 5) => speseManuali(libro).slice(-n).rever
  * Quanto resta dopo questa spesa: la busta della voce, se ha un budget nel periodo; altrimenti il Disponibile.
  * @returns {{ tipo: 'busta', nome: string, resta: number } | { tipo: 'disponibile', resta: number } | null}
  */
-export function quantoResta(libro, { voce, data, importo = 0 }) {
+export function quantoResta(libro, { voce, data, importo = 0, quota = null }) {
   if (!voce || !dataValida(data)) return null;
   const chiave = meseDi(data);
-  const prova = importo !== 0 ? conSpesa(libro, { id: '?', data, voce, importo, conto: null, origine: MANUALE }) : libro;
+  const prova = importo !== 0 ? conSpesa(libro, { id: '?', data, voce, importo, conto: null, origine: MANUALE, ...(quota != null ? { quota } : {}) }) : libro;
   const p = calcolaLibro(prova).periodi.find((x) => x.chiave === chiave);
   if (!p) return null;
   const busta = libro.vociFisse.find((f) => f.bustaDi === voce && p.fisse.find((x) => x.voce === f.id)?.busta);

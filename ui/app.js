@@ -3,18 +3,22 @@ import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
 import { applicaTema, seguiTelefono } from './tema.js';
 import { registraServiceWorker } from './aggiornamento.js';
 import { Icona } from './icone.js';
-import { SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, IMPOSTAZIONI, InArrivo, PaginaImpostazioni } from './schermate.js';
+import { SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI, InArrivo, PaginaImpostazioni } from './schermate.js';
 import { Mese } from './mese.js';
 import { Spesa, eliminaSpesa } from './spesa.js';
 import { Buste } from './buste.js';
 import { Movimenti, ModificaMovimento } from './movimenti.js';
 import { Entrata } from './entrata.js';
 import { Patrimonio } from './patrimonio.js';
+import { Trasferimento } from './trasferimento.js';
+import { AttivaCointestato } from './cointestato.js';
+import { ImpostazioniLibro, SEZIONI } from './impostazioni.js';
+import { Appunti } from './appunti.js';
 import { testoErrore, GENERICO } from '../engine/errori.js';
 
 const DURATA_ANNULLA = 10_000; // ms, SPEC §2.9
 
-const SCHERMATE = [...SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, IMPOSTAZIONI];
+const SCHERMATE = [...SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI];
 /**
  * La schermata si legge dall'indirizzo (#mese, #buste, …): così il tasto Indietro del telefono funziona.
  * #buste/AAAA-MM e #movimenti/AAAA-MM aprono un mese preciso (SPEC §2.10, §2.12);
@@ -85,8 +89,11 @@ function App({ suNuovaVersione }) {
     return () => removeEventListener('hashchange', cambia);
   }, []);
   const schermata = SCHERMATE.find((s) => s.id === id);
-  const titolo = id === 'movimento' && arg === 'rimborso' ? 'Nuovo rimborso' : id === 'entrata' && arg ? 'Modifica entrata' : schermata.titolo;
-  const attiva = id === 'movimento' ? 'movimenti' : id === 'entrata' ? (arg ? 'patrimonio' : 'mese') : id;
+  const titolo = id === 'movimento' && arg === 'rimborso' ? 'Nuovo rimborso' : id === 'entrata' && arg ? 'Modifica entrata'
+    : id === 'trasferimento' && arg ? 'Modifica trasferimento'
+    : id === 'impostazioni' && arg ? SEZIONI.find((s) => s.id === arg.split('/')[0])?.nome ?? schermata.titolo : schermata.titolo;
+  const attiva = id === 'movimento' ? 'movimenti' : ['entrata', 'trasferimento'].includes(id) ? (arg ? 'patrimonio' : 'mese')
+    : id === 'cointestato' ? 'patrimonio' : id === 'appunti' ? 'mese' : id;
   return html`
     <div class="app">
       ${id === 'mese' ? html`<${Mese} key=${giro} />` : html`
@@ -99,6 +106,10 @@ function App({ suNuovaVersione }) {
           : id === 'movimenti' ? html`<${Movimenti} key=${mese ?? 'oggi'} meseIniziale=${mese} />`
           : id === 'movimento' ? html`<${ModificaMovimento} key=${arg} arg=${arg} />`
           : id === 'entrata' ? html`<${Entrata} key=${arg || 'nuova'} arg=${arg} />`
+          : id === 'trasferimento' ? html`<${Trasferimento} key=${arg || 'nuovo'} arg=${arg} />`
+          : id === 'cointestato' ? html`<${AttivaCointestato} />`
+          : id === 'appunti' ? html`<${Appunti} />`
+          : id === 'impostazioni' && arg ? html`<${ImpostazioniLibro} key=${arg} arg=${arg} />`
           : id === 'patrimonio' ? html`<${Patrimonio} key=${arg || 'conti'} arg=${arg} />` : html`
         <main class="schermata">
           ${id === 'impostazioni' ? html`<${PaginaImpostazioni} />` : html`<${InArrivo} scheda=${schermata} />`}

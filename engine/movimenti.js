@@ -2,6 +2,7 @@
 // salvataggio qui: le funzioni restituiscono un libro nuovo e non toccano quello ricevuto. I numeri li ricalcola il motore.
 import { mesiGriglia, periodiDelLibro, meseDi } from './calendario.js';
 import { somma } from './soldi.js';
+import { quotaMia } from './cashflow.js';
 import { MANUALE, controllaSpesa } from './spesa.js';
 import { SENZA_CATEGORIA } from './mese.js';
 import { Errore } from './errori.js';
@@ -77,18 +78,18 @@ export function elencoMovimenti(libro, mese, { filtro = 'tutti', cerca = '', cat
     const v = voci.get(m.voce);
     const riga = {
       id: m.id, data: m.data, voce: m.voce, nome: v?.nome ?? '?', iniziali: iniziali(v?.nome), categoria: categoriaDi(v),
-      conto: m.conto == null ? null : conti.get(m.conto) ?? '?', importo: m.importo, nota: m.nota ?? '',
+      conto: m.conto == null ? null : conti.get(m.conto) ?? '?', importo: m.importo, quota: m.quota ?? null, mia: quotaMia(m), nota: m.nota ?? '',
       manuale: m.origine === MANUALE, rimborso: m.importo < 0, modificata: m.modificata ?? null,
     };
     if (!perGiorno.has(m.data)) perGiorno.set(m.data, []);
     perGiorno.get(m.data).push(riga);
   }
   const giorni = [...perGiorno].sort(([a], [b]) => (a < b ? 1 : -1))
-    .map(([data, righe]) => ({ data, totale: somma(righe.map((r) => r.importo)), righe }));
+    .map(([data, righe]) => ({ data, totale: somma(righe.map((r) => r.mia)), righe }));
   const filtrato = filtro !== 'tutti' || !!testo || !!categoria;
   return {
     mese, precedente: mesi[i - 1] ?? null, successivo: mesi[i + 1] ?? null, fuoriCashFlow: fuoriCashFlow(libro, mese),
-    totaleMese: somma(delMese.map((m) => m.importo)), totale: somma(scelti.map((m) => m.importo)),
+    totaleMese: somma(delMese.map(quotaMia)), totale: somma(scelti.map(quotaMia)),
     numero: scelti.length, filtrato, giorni,
   };
 }
@@ -115,6 +116,7 @@ export function conMovimentoModificato(libro, id, campi, oggi) {
   if (errori.length) throw new Errore(errori.join(' '));
   const nuovo = { ...originale };
   for (const k of CAMPI) nuovo[k] = k === 'nota' ? String(campi.nota ?? '').trim() : campi[k] ?? null;
+  if (campi.quota != null) nuovo.quota = campi.quota; else delete nuovo.quota;
   if (stessoMovimento(nuovo, originale)) return libro;
   nuovo.modificata = oggi;
   return { ...libro, movimenti: libro.movimenti.map((m) => (m.id === id ? nuovo : m)) };

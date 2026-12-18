@@ -1,11 +1,15 @@
 // Import del file Excel scelto sul telefono (SPEC §4.1): lettura, controllo, confronto e impronte.
 // Prepara i dati ma NON li salva: il salvataggio avviene solo dopo "Conferma" (archivio.js).
 import { leggiCartella, analizza } from '../excel/confronto.js';
+import { leggiFoglioApp } from '../excel/esporta.js';
 import { sha256, improntaLibro } from './impronta.js';
 import { fisseModificate } from '../engine/buste.js';
 import { stessoMovimento, movimentiModificati, eliminatiDelFile } from '../engine/movimenti.js';
 import { entrateDelTelefono, stessaEntrata } from '../engine/entrate.js';
 import { saldiReali } from '../engine/conti.js';
+import { valoriModificati, CAMPI } from '../engine/patrimonio.js';
+import { stessoTrasferimento } from '../engine/cointestato.js';
+import { impostazioniCambiate } from '../engine/impostazioni.js';
 import { Errore } from '../engine/errori.js';
 
 /** Data di oggi sul telefono, "AAAA-MM-GG" (ora locale). */
@@ -30,9 +34,23 @@ export async function preparaImport(dati, { nomeFile, oggi = oggiLocale(), meseC
   } catch {
     throw new Errore('Il file scelto non è un file Excel leggibile (.xlsx).');
   }
-  const { libro, riepilogo, esito, totali } = analizza(wb, { meseCorrente });
+  const analisi = analizza(wb, { meseCorrente });
+  const { riepilogo, esito, totali } = analisi;
+  let libro = analisi.libro;
+  // File esportato dall'app (§2.18): se i fogli danno ancora gli stessi dati, si riprendono quelli completi di "_app".
+  const app = leggiFoglioApp(wb);
+  let dataImport = oggi;
+  if (app) {
+    if (app.improntaGriglia === await improntaLibro(libro)) {
+      libro = app.libro;
+      dataImport = app.libro.importazione?.data ?? oggi;
+      riepilogo.daApp = true;
+    } else {
+      riepilogo.avvisi.push('Il file è stato cambiato in Excel dopo l\'export dell\'app: importati i dati dei fogli. Conti delle spese, quote del cointestato, trasferimenti e saldi reali registrati sul telefono non si recuperano.');
+    }
+  }
   const file = await sha256(bytes);
-  libro.importazione = { data: oggi, nomeFile, improntaFile: file };
+  libro.importazione = { data: dataImport, nomeFile, improntaFile: file };
   const modello = { nome: nomeFile, data: oggi, sha256: file, bytes };
   return { libro, modello, riepilogo, esito, totali, impronte: { file, dati: await improntaLibro(libro) } };
 }
@@ -102,11 +120,49 @@ export function saldiPersi(attuale, nuovo) {
   return { numero: saldiReali(attuale).filter((x) => !nuovi.has(chiave(x))).length };
 }
 
+/** Mesi con investimenti o patrimonio cambiati sul telefono (§2.15) che nei dati nuovi hanno valori diversi. */
+export function valoriPersi(attuale, nuovo) {
+  const v = (x) => (x === undefined ? null : x);
+  const perso = ({ chiave, periodo }) => Object.entries(CAMPI).some(([gruppo, campi]) => campi.some(({ id }) =>
+    v(periodo[gruppo]?.[id]) !== v(nuovo?.periodi?.[chiave]?.[gruppo]?.[id])));
+  return { numero: valoriModificati(attuale).filter(perso).length };
+}
+
+/** Trasferimenti (§2.16) che nei dati nuovi mancano o sono diversi; e il cointestato attivato (§7) se nei dati nuovi non c'è. */
+export function trasferimentiPersi(attuale, nuovo) {
+  const nuovi = new Map((nuovo?.trasferimenti ?? []).map((t) => [t.id, t]));
+  const persi = (attuale?.trasferimenti ?? []).filter((t) => !nuovi.has(t.id) || !stessoTrasferimento(t, nuovi.get(t.id))).length;
+  const k = (attuale?.conti ?? []).find((x) => x.tipo === 'cointestato');
+  const kn = k && (nuovo?.conti ?? []).find((x) => x.id === k.id);
+  const cointestato = k && !(kn && kn.dataApertura === k.dataApertura && kn.saldoApertura === k.saldoApertura && kn.saldoAperturaTotale === k.saldoAperturaTotale) ? 1 : 0;
+  return { numero: persi + cointestato, trasferimenti: persi, cointestato };
+}
+
+/** Impostazioni cambiate sul telefono (§2.17) che nei dati nuovi mancano o sono diverse; più i conti predefiniti delle entrate. */
+export function impostazioniPerse(attuale, nuovo) {
+  const senza = ({ modificata, ...resto }) => JSON.stringify(resto);
+  const tutti = new Map([...(nuovo?.vociVariabili ?? []), ...(nuovo?.vociFisse ?? []), ...(nuovo?.categorie ?? []), ...(nuovo?.conti ?? [])].map((x) => [x.id, x]));
+  const perse = impostazioniCambiate(attuale).filter((x) => !tutti.has(x.id) || senza(x) !== senza(tutti.get(x.id))).length;
+  const entrate = attuale?.impostazioni && JSON.stringify(attuale.impostazioni) !== JSON.stringify(nuovo?.impostazioni ?? null) ? 1 : 0;
+  return { numero: perse + entrate };
+}
+
+/** Appunti (§2.19) che nei dati nuovi mancano o hanno un testo diverso. */
+export function appuntiPersi(attuale, nuovo) {
+  const nuovi = new Map((nuovo?.appunti ?? []).map((a) => [a.id, a.testo]));
+  return { numero: (attuale?.appunti ?? []).filter((a) => nuovi.get(a.id) !== a.testo).length };
+}
+
 /** Tutto quello che sostituendo i dati andrebbe perso (§2.11): spese manuali, modifiche a movimenti e fisse, entrate e saldi reali. */
 export function perditeSostituzione(attuale, nuovo) {
   const spese = spesePerse(attuale, nuovo), movimenti = movimentiPersi(attuale, nuovo), fisse = modifichePerse(attuale, nuovo);
-  const entrate = entratePerse(attuale, nuovo), saldi = saldiPersi(attuale, nuovo);
-  return { numero: spese.numero + movimenti.numero + fisse.numero + entrate.numero + saldi.numero, spese, movimenti, fisse, entrate, saldi };
+  const entrate = entratePerse(attuale, nuovo), saldi = saldiPersi(attuale, nuovo), valori = valoriPersi(attuale, nuovo);
+  const trasferimenti = trasferimentiPersi(attuale, nuovo), impostazioni = impostazioniPerse(attuale, nuovo), appunti = appuntiPersi(attuale, nuovo);
+  return {
+    numero: spese.numero + movimenti.numero + fisse.numero + entrate.numero + saldi.numero + valori.numero + trasferimenti.numero
+      + impostazioni.numero + appunti.numero,
+    spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti,
+  };
 }
 
 const modifiche = (n, dove) => `${n} ${n === 1 ? 'modifica' : 'modifiche'} ${dove}`;
@@ -118,18 +174,23 @@ const numero = (x) => x?.numero ?? 0;
  * "2 spese inserite a mano (dal 3/5/2030 al 17/5/2030), 1 modifica ai movimenti e 1 modifica alle uscite fisse"
  * (solo le parti che ci sono).
  */
-export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi }) {
+export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti }) {
   return elenca([
     numero(spese) && descriviPerse(spese),
     numero(movimenti) && modifiche(movimenti.numero, 'ai movimenti'),
     numero(fisse) && modifiche(fisse.numero, 'alle uscite fisse'),
     numero(entrate) && `${entrate.numero} ${entrate.numero === 1 ? 'entrata registrata' : 'entrate registrate'} sul telefono`,
     numero(saldi) && `${saldi.numero} ${saldi.numero === 1 ? 'saldo reale' : 'saldi reali'}`,
+    numero(valori) && `${valori.numero} ${valori.numero === 1 ? 'mese' : 'mesi'} di investimenti e patrimonio cambiati`,
+    trasferimenti?.trasferimenti && `${trasferimenti.trasferimenti} ${trasferimenti.trasferimenti === 1 ? 'trasferimento' : 'trasferimenti'}`,
+    trasferimenti?.cointestato && 'l\'attivazione del conto cointestato',
+    numero(impostazioni) && modifiche(impostazioni.numero, 'alle impostazioni'),
+    numero(appunti) && `${appunti.numero} ${appunti.numero === 1 ? 'appunto' : 'appunti'}`,
   ].filter(Boolean));
 }
 
 /** Testo della spunta di conferma: "cancella le 2 spese inserite a mano, la modifica ai movimenti e …". */
-export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi }) {
+export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti }) {
   const parte = (n, uno, molti) => (n === 1 ? uno : `le ${n} ${molti}`);
   return `cancella ${elenca([
     numero(spese) && parte(spese.numero, 'la spesa inserita a mano', 'spese inserite a mano'),
@@ -137,6 +198,11 @@ export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi }
     numero(fisse) && parte(fisse.numero, 'la modifica alle uscite fisse', 'modifiche alle uscite fisse'),
     numero(entrate) && parte(entrate.numero, 'l\'entrata registrata sul telefono', 'entrate registrate sul telefono'),
     numero(saldi) && parte(saldi.numero, 'il saldo reale', 'saldi reali'),
+    numero(valori) && parte(valori.numero, 'il mese di investimenti e patrimonio cambiato', 'mesi di investimenti e patrimonio cambiati'),
+    trasferimenti?.trasferimenti && parte(trasferimenti.trasferimenti, 'il trasferimento', 'trasferimenti'),
+    trasferimenti?.cointestato && 'l\'attivazione del conto cointestato',
+    numero(impostazioni) && parte(impostazioni.numero, 'la modifica alle impostazioni', 'modifiche alle impostazioni'),
+    numero(appunti) && parte(appunti.numero, 'l\'appunto', 'appunti'),
   ].filter(Boolean))}`;
 }
 

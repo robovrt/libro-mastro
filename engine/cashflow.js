@@ -5,7 +5,10 @@ import { somma, arrotondaCentesimi } from './soldi.js';
 export const TIPI_ENTRATA = ['stipendio', 'buoniPasto', 'interessi', 'rimborso730', 'cedola', 'extra'];
 export const VOCI_PATRIMONIO = ['etf', 'btp', 'fondoPensione', 'tfr'];
 
-/** Totali della griglia "Spese variabili" ricavati dai movimenti. */
+/** Quota mia di un movimento (§2.1, §7): l'intero importo, oppure importo × quota per il conto cointestato (millesimi esatti). */
+export const quotaMia = (m) => (m.quota != null ? Math.round(m.importo * m.quota) : m.importo);
+
+/** Totali della griglia "Spese variabili" ricavati dai movimenti (quota mia). */
 export function calcolaGriglia(libro) {
   const perVoceGiorno = new Map();   // "voce|data" → importo
   const perVoceMese = new Map();     // "voce|mese"
@@ -15,12 +18,12 @@ export function calcolaGriglia(libro) {
   const mesi = new Set(mesiGriglia(libro.anno));
   const aggiungi = (mappa, chiave, v) => mappa.set(chiave, (mappa.get(chiave) ?? 0) + v);
   for (const m of libro.movimenti) {
-    const mese = meseDi(m.data);
-    aggiungi(perVoceGiorno, `${m.voce}|${m.data}`, m.importo);
-    aggiungi(perVoceMese, `${m.voce}|${mese}`, m.importo);
-    aggiungi(perGiorno, m.data, m.importo);
-    aggiungi(perMese, mese, m.importo);
-    if (mesi.has(mese)) aggiungi(perVoce, m.voce, m.importo);
+    const mese = meseDi(m.data), q = quotaMia(m);
+    aggiungi(perVoceGiorno, `${m.voce}|${m.data}`, q);
+    aggiungi(perVoceMese, `${m.voce}|${mese}`, q);
+    aggiungi(perGiorno, m.data, q);
+    aggiungi(perMese, mese, q);
+    if (mesi.has(mese)) aggiungi(perVoce, m.voce, q);
   }
   return {
     giorno: (voce, data) => perVoceGiorno.get(`${voce}|${data}`) ?? 0,

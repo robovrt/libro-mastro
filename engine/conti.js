@@ -3,7 +3,8 @@
 import { calcolaLibro } from './cashflow.js';
 import { meseDi, aggiungiMesi } from './calendario.js';
 import { somma, arrotondaCentesimi, UNITA } from './soldi.js';
-import { contiPersonali, contoPredefinito } from './spesa.js';
+import { contiPersonali, contoPredefinito, contoCointestato } from './spesa.js';
+import { saldoCointestato, ALTRO } from './cointestato.js';
 import { nomeTipo } from './entrate.js';
 import { Errore } from './errori.js';
 
@@ -40,6 +41,11 @@ export function registrazioni(libro, ris, idConto) {
   }
   for (const e of libro.entrate) {
     if (e.conto === idConto && e.data) r.push({ data: e.data, tipo: 'entrata', descrizione: nomeTipo(e.tipo), effetto: e.importo, rif: e.id });
+  }
+  const nomeConto = (id) => (id === ALTRO ? 'altra persona' : libro.conti.find((k) => k.id === id)?.nome ?? '?');
+  for (const t of libro.trasferimenti ?? []) {
+    if (t.da === idConto) r.push({ data: t.data, tipo: 'trasferimento', descrizione: `Verso ${nomeConto(t.a)}`, effetto: -t.importo, rif: t.id });
+    if (t.a === idConto) r.push({ data: t.data, tipo: 'trasferimento', descrizione: `Da ${nomeConto(t.da)}`, effetto: t.importo, rif: t.id });
   }
   for (const p of ris.periodi) {
     for (const [voce, f] of Object.entries(libro.periodi?.[p.chiave]?.fisse ?? {})) {
@@ -79,7 +85,8 @@ export function quadraturaOggi(libro, oggi, ris = calcolaLibro(libro)) {
   const salvateDopo = dopoK ? libro.periodi?.[dopoK.chiave]?.fisse ?? {} : {};
   const ponteFisse = dopoK ? somma(dopoK.fisse.filter((f) => f.eseguita && !f.busta && salvateDopo[f.voce]?.conto
     && salvateDopo[f.voce]?.pagataIl <= oggi).map((f) => f.importo)) : 0;
-  const totaleSaldi = somma(saldiConti(libro, oggi, ris).map((c) => c.atteso));
+  // Σ saldi: i conti personali più la MIA parte del cointestato (§7.2).
+  const totaleSaldi = somma(saldiConti(libro, oggi, ris).map((c) => c.atteso)) + (saldoCointestato(libro, oggi)?.mia ?? 0);
   const differenza = arrotondaCentesimi(k.totaleEntrate + ponteEntrate - ponteFisse - k.eseguite - k.variabili - totaleSaldi);
   return {
     chiave: k.chiave, meseDopo: dopoK?.chiave ?? aggiungiMesi(k.chiave, 1),
@@ -89,14 +96,16 @@ export function quadraturaOggi(libro, oggi, ris = calcolaLibro(libro)) {
 }
 
 const conConto = (libro, idConto, cambia) => {
-  if (!contiPersonali(libro).some((k) => k.id === idConto)) throw new Errore('Conto non trovato.');
+  if (!contiPersonali(libro).some((k) => k.id === idConto) && contoCointestato(libro)?.id !== idConto) throw new Errore('Conto non trovato.');
   return { ...libro, conti: libro.conti.map((k) => (k.id === idConto ? cambia(k) : k)) };
 };
 
 /** Saldo reale del conto, oggi (§2.14): conserva anche il saldo atteso di quel momento e diventa la nuova partenza. */
 export function conSaldoReale(libro, idConto, saldo, oggi) {
   if (!Number.isInteger(saldo) || Math.abs(saldo) >= LIMITE) throw new Errore('Scrivi un saldo valido.');
-  const atteso = saldiConti(libro, oggi).find((c) => c.id === idConto)?.atteso;
+  // Per il cointestato il saldo reale è quello TOTALE del conto, confrontato con il totale atteso (§7.2).
+  const atteso = contoCointestato(libro)?.id === idConto ? saldoCointestato(libro, oggi).atteso
+    : saldiConti(libro, oggi).find((c) => c.id === idConto)?.atteso;
   return conConto(libro, idConto, (k) => ({ ...k, rilevazioni: [...(k.rilevazioni ?? []), { data: oggi, saldo, atteso }] }));
 }
 

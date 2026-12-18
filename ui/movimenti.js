@@ -35,7 +35,7 @@ function Riga({ r }) {
         <span class="sec">${dettagli}</span>
         ${r.nota && html`<span class="sec">${r.nota}</span>`}
       </span>
-      <span class=${`tnum importo ${r.rimborso ? 'pos' : 'neg'}`}>${euroConSegno(r.importo)}</span>
+      <span class=${`tnum importo ${r.rimborso ? 'pos' : 'neg'}`}>${euroConSegno(r.importo)}${r.quota != null && r.quota !== 1 ? html`<br /><small class="sec">tua quota ${euroConSegno(r.mia)}</small>` : ''}</span>
     </a>`;
 }
 

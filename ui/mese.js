@@ -9,6 +9,7 @@ import { avvisoMeseScorso, descriviNonSpuntate } from '../engine/buste.js';
 import { nomeMese } from '../engine/calendario.js';
 import { formattaEuro } from '../engine/soldi.js';
 import { Icona } from './icone.js';
+import { RiquadroAppunti } from './appunti.js';
 import { testoErrore, GENERICO } from '../engine/errori.js';
 
 const euro = (m) => formattaEuro(m);
@@ -16,7 +17,7 @@ const segno = (m) => (m < 0 ? 'neg' : '');
 const minuscolo = (ym) => nomeMese(ym).toLowerCase();
 const titolo = (ym) => `${nomeMese(ym)} ${ym.slice(0, 4)}`;
 
-/** Il "+" apre la scelta: Spesa o Entrata (SPEC §2.13, §13). */
+/** Il "+" apre la scelta: Spesa, Entrata o Trasferimento (SPEC §2.13, §2.16, §13). */
 function Testata({ chiave }) {
   const [aperto, setAperto] = useState(false);
   return html`
@@ -30,6 +31,7 @@ function Testata({ chiave }) {
       <nav class="menu-piu" aria-label="Nuova">
         <a class="tasto tasto-link" href="#spesa">Spesa</a>
         <a class="tasto secondario tasto-link" href="#entrata">Entrata</a>
+        <a class="tasto secondario tasto-link" href="#trasferimento">Trasferimento</a>
       </nav>`}
     </header>`;
 }
@@ -62,7 +64,7 @@ function Principale({ r }) {
         <p class="sec">${r.alGiorno === null ? 'Mese chiuso'
           : html`<strong class="tnum">${euro(r.alGiorno)}</strong> al giorno · ${r.giorniRimanenti} ${r.giorniRimanenti === 1 ? 'giorno' : 'giorni'}`}</p>
         ${q && html`<a class="tasto-link-badge" href="#patrimonio">${q.torna
-          ? html`<span class="badge">✓ Conti in quadratura</span>`
+          ? html`<span class="badge">✓ I conti tornano!</span>`
           : html`<span class="badge attenzione">Differenza: ${euro(q.differenza)}</span>`}</a>`}
         ${q && q.ponteEntrate !== 0 && html`<p class="sec">compresi <span class="tnum">${euro(q.ponteEntrate)}</span> già arrivati per ${minuscolo(q.meseDopo)}</p>`}
       </div>
@@ -159,6 +161,7 @@ export function Mese() {
       <${Principale} r=${r} />
       <${Settimane} r=${r} />
       <${Categorie} r=${r} />
+      <${RiquadroAppunti} libro=${stato.libro} />
       <${Periodo} r=${r} />
     </main>`;
 }
