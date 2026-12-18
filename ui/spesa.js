@@ -10,6 +10,7 @@ import {
 import { haModificheManuali } from '../engine/buste.js';
 import { avvisoGiroconto } from '../engine/cointestato.js';
 import { quotaMia } from '../engine/cashflow.js';
+import { SceltaNuovo } from './nuovo.js';
 import { giorniDelMese } from '../engine/calendario.js';
 import { formattaEuro, inEuro } from '../engine/soldi.js';
 import { condividiBackup, scaricaBackup, useBackupPronto } from './condivisione.js';
@@ -237,6 +238,7 @@ export function Spesa({ onRegistrata }) {
   // Il modulo resta montato (nascosto) mentre si sceglie il backup: così i campi scritti non si perdono.
   return html`
     <main class="schermata">
+      ${!inAttesa && html`<${SceltaNuovo} attivo="spesa" />`}
       ${inAttesa && html`<${PrimoBackup} dati=${dati} onAnnulla=${() => setInAttesa(null)}
         onFatto=${() => { const c = inAttesa; setInAttesa(null); registra(c); }} />`}
       <div style=${inAttesa ? 'display:none' : 'display:contents'}>

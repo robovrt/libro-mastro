@@ -12,6 +12,7 @@ import { haModificheManuali } from '../engine/buste.js';
 import { nomeMese } from '../engine/calendario.js';
 import { formattaEuro } from '../engine/soldi.js';
 import { PrimoBackup, TASTI, dataIt } from './spesa.js';
+import { SceltaNuovo } from './nuovo.js';
 import { Errore, testoErrore } from '../engine/errori.js';
 
 const nomeDelMese = (ym) => `${nomeMese(ym)} ${ym.slice(0, 4)}`;
@@ -145,6 +146,7 @@ export function Entrata({ arg }) {
 
   return html`
     <main class="schermata">
+      ${!inAttesa && !originale && html`<${SceltaNuovo} attivo="entrata" />`}
       ${inAttesa && html`<${PrimoBackup} dati=${dati} indietro="Torna all'entrata" onAnnulla=${() => setInAttesa(null)}
         onFatto=${() => { const a = inAttesa; setInAttesa(null); salva(a); }} />`}
       <div style=${inAttesa ? 'display:none' : 'display:contents'}>

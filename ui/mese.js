@@ -17,22 +17,14 @@ const segno = (m) => (m < 0 ? 'neg' : '');
 const minuscolo = (ym) => nomeMese(ym).toLowerCase();
 const titolo = (ym) => `${nomeMese(ym)} ${ym.slice(0, 4)}`;
 
-/** Il "+" apre la scelta: Spesa, Entrata o Trasferimento (SPEC §2.13, §2.16, §13). */
+/** Titolo del mese e impostazioni; spese, entrate e trasferimenti si aggiungono dal "+" della barra (SPEC §13). */
 function Testata({ chiave }) {
-  const [aperto, setAperto] = useState(false);
   return html`
     <header class="testata">
       <h1>${chiave ? titolo(chiave) : 'Mese'}</h1>
       <div class="azioni">
-        <button type="button" class="tasto-piu" aria-label="Nuova spesa o entrata" aria-expanded=${aperto} onClick=${() => setAperto((x) => !x)}>${Icona.piu()}</button>
         <a class="tasto-icona" href="#impostazioni" aria-label="Impostazioni">${Icona.impostazioni()}</a>
       </div>
-      ${aperto && html`
-      <nav class="menu-piu" aria-label="Nuova">
-        <a class="tasto tasto-link" href="#spesa">Spesa</a>
-        <a class="tasto secondario tasto-link" href="#entrata">Entrata</a>
-        <a class="tasto secondario tasto-link" href="#trasferimento">Trasferimento</a>
-      </nav>`}
     </header>`;
 }
 

@@ -32,15 +32,19 @@ const daIndirizzo = () => {
   return { id: SCHERMATE.find((s) => s.id === nome)?.id ?? 'mese', mese: /^\d{4}-\d{2}$/.test(arg) ? arg : null, arg };
 };
 
+/** Barra in basso: Mese · Buste · "+" · Movimenti · Patrimonio (SPEC §13). Il "+" apre la Nuova spesa. */
 function Barra({ attiva }) {
+  const scheda = (s) => html`
+    <a href=${`#${s.id}`} class=${`scheda${s.id === attiva ? ' attiva' : ''}`}
+      aria-current=${s.id === attiva ? 'page' : undefined}>
+      <span class="tondo">${Icona[s.id]()}</span>
+      <span class="nome">${s.nome}</span>
+    </a>`;
   return html`
     <nav class="barra" aria-label="Schermate">
-      ${SCHEDE.map((s) => html`
-        <a href=${`#${s.id}`} class=${`scheda${s.id === attiva ? ' attiva' : ''}`}
-          aria-current=${s.id === attiva ? 'page' : undefined}>
-          <span class="tondo">${Icona[s.id]()}</span>
-          <span class="nome">${s.nome}</span>
-        </a>`)}
+      ${SCHEDE.slice(0, 2).map(scheda)}
+      <a href="#spesa" class=${`scheda-piu${attiva === 'nuovo' ? ' attiva' : ''}`} aria-label="Nuova spesa, entrata o trasferimento">${Icona.piu()}</a>
+      ${SCHEDE.slice(2).map(scheda)}
     </nav>`;
 }
 
@@ -92,7 +96,7 @@ function App({ suNuovaVersione }) {
   const titolo = id === 'movimento' && arg === 'rimborso' ? 'Nuovo rimborso' : id === 'entrata' && arg ? 'Modifica entrata'
     : id === 'trasferimento' && arg ? 'Modifica trasferimento'
     : id === 'impostazioni' && arg ? SEZIONI.find((s) => s.id === arg.split('/')[0])?.nome ?? schermata.titolo : schermata.titolo;
-  const attiva = id === 'movimento' ? 'movimenti' : ['entrata', 'trasferimento'].includes(id) ? (arg ? 'patrimonio' : 'mese')
+  const attiva = id === 'movimento' ? 'movimenti' : id === 'spesa' ? 'nuovo' : ['entrata', 'trasferimento'].includes(id) ? (arg ? 'patrimonio' : 'nuovo')
     : id === 'cointestato' ? 'patrimonio' : id === 'appunti' ? 'mese' : id;
   return html`
     <div class="app">

@@ -11,6 +11,7 @@ import { premiTasto, importoDaTesto, testoDaImporto, contoCointestato, contoPred
 import { haModificheManuali } from '../engine/buste.js';
 import { formattaEuro } from '../engine/soldi.js';
 import { PrimoBackup, TASTI, dataIt } from './spesa.js';
+import { SceltaNuovo } from './nuovo.js';
 import { Errore, testoErrore } from '../engine/errori.js';
 
 function Scelta({ etichetta, conti, valore, onScegli }) {
@@ -111,6 +112,7 @@ export function Trasferimento({ arg }) {
   });
   return html`
     <main class="schermata">
+      ${!inAttesa && !originale && html`<${SceltaNuovo} attivo="trasferimento" />`}
       ${inAttesa && html`<${PrimoBackup} dati=${dati} indietro="Torna al trasferimento" onAnnulla=${() => setInAttesa(null)}
         onFatto=${() => { const x = inAttesa; setInAttesa(null); salva(x); }} />`}
       <div style=${inAttesa ? 'display:none' : 'display:contents'}>
