@@ -4,7 +4,7 @@
 //   si scarica da sola e diventa attiva quando si tocca "Aggiorna".
 // - In locale (npm run dev): prima la rete, la copia solo se il server è spento (per provare l'offline).
 // VERSIONE deve coincidere con src/versione.js e FILE con i file di src/ (verificato dai test).
-const VERSIONE = '0.16.1';
+const VERSIONE = '0.17.0';
 const CACHE = `libro-mastro-${VERSIONE}`;
 const FILE = [
   './',
@@ -17,6 +17,7 @@ const FILE = [
   'dati/impronta.js',
   'dati/salvataggio.js',
   'engine/appunti.js',
+  'engine/bollette.js',
   'engine/buste.js',
   'engine/calendario.js',
   'engine/cashflow.js',
@@ -32,6 +33,7 @@ const FILE = [
   'engine/patrimonio.js',
   'engine/soldi.js',
   'engine/spesa.js',
+  'excel/bollette.js',
   'excel/celle.js',
   'excel/confronto.js',
   'excel/esporta.js',
@@ -49,6 +51,7 @@ const FILE = [
   'ui/aggiornamento.js',
   'ui/app.js',
   'ui/appunti.js',
+  'ui/bollette.js',
   'ui/buste.js',
   'ui/cointestato.js',
   'ui/condivisione.js',

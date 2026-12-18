@@ -30,6 +30,9 @@ export const MOVIMENTO = { id: 'movimento', titolo: 'Modifica movimento' };
 export const IMPOSTAZIONI = { id: 'impostazioni', titolo: 'Impostazioni' };
 /** Apri il nuovo anno (SPEC §2.21): da Impostazioni o dall'avviso del Mese. */
 export const NUOVO_ANNO = { id: 'nuovo-anno', titolo: 'Anno nuovo' };
+/** Bollette energia (SPEC §2.24): dal riquadro del Mese. */
+export const BOLLETTE = { id: 'bollette', titolo: 'Bollette energia' };
+export const BOLLETTA = { id: 'bolletta', titolo: 'Bolletta' };
 
 export function InArrivo({ scheda }) {
   return html`

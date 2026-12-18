@@ -11,6 +11,7 @@ import { formattaEuro } from '../engine/soldi.js';
 import { Icona } from './icone.js';
 import { AvvisoNuovoAnno } from './nuovoanno.js';
 import { PromemoriaBackup } from './promemoria.js';
+import { RiquadroBollette } from './bollette.js';
 import { RiquadroAppunti } from './appunti.js';
 import { testoErrore, GENERICO } from '../engine/errori.js';
 
@@ -158,6 +159,7 @@ export function Mese() {
       <${Settimane} r=${r} />
       <${Categorie} r=${r} />
       <${RiquadroAppunti} libro=${stato.libro} />
+      <${RiquadroBollette} libro=${stato.libro} />
       <${Periodo} r=${r} />
     </main>`;
 }

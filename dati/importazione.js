@@ -10,6 +10,8 @@ import { saldiReali } from '../engine/conti.js';
 import { valoriModificati, CAMPI } from '../engine/patrimonio.js';
 import { stessoTrasferimento } from '../engine/cointestato.js';
 import { impostazioniCambiate } from '../engine/impostazioni.js';
+import { bolletteDelTelefono } from '../engine/bollette.js';
+import { leggiBollette } from '../excel/bollette.js';
 import { Errore } from '../engine/errori.js';
 
 /** Data di oggi sul telefono, "AAAA-MM-GG" (ora locale). */
@@ -48,6 +50,11 @@ export async function preparaImport(dati, { nomeFile, oggi = oggiLocale(), meseC
     } else {
       riepilogo.avvisi.push('Il file è stato cambiato in Excel dopo l\'export dell\'app: importati i dati dei fogli. Conti delle spese, quote del cointestato, trasferimenti e saldi reali registrati sul telefono non si recuperano.');
     }
+  }
+  // Bollette (§2.24): dal foglio, se c'è; con "_app" restano quelle dei dati dell'app.
+  if (!riepilogo.daApp) {
+    const b = leggiBollette(bytes);
+    if (b.bollette.length) { libro.bollette = b.bollette; libro.fornitori = b.fornitori; }
   }
   const file = await sha256(bytes);
   libro.importazione = { data: dataImport, nomeFile, improntaFile: file };
@@ -153,6 +160,12 @@ export function appuntiPersi(attuale, nuovo) {
   return { numero: (attuale?.appunti ?? []).filter((a) => nuovi.get(a.id) !== a.testo).length };
 }
 
+/** Bollette inserite o cambiate sul telefono (§2.24) che nei dati nuovi mancano o sono diverse. */
+export function bollettePerse(attuale, nuovo) {
+  const nuove = new Map((nuovo?.bollette ?? []).map((b) => [b.id, JSON.stringify(b)]));
+  return { numero: bolletteDelTelefono(attuale).filter((b) => nuove.get(b.id) !== JSON.stringify(b)).length };
+}
+
 /** Anni aperti sul telefono (§2.20) che i dati nuovi non hanno: dopo l'ultimo anno dei dati nuovi. */
 export function anniPersi(attuale, nuovo) {
   if (!attuale?.anno) return { numero: 0, anni: [] };
@@ -167,11 +180,11 @@ export function perditeSostituzione(attuale, nuovo) {
   const spese = spesePerse(attuale, nuovo), movimenti = movimentiPersi(attuale, nuovo), fisse = modifichePerse(attuale, nuovo);
   const entrate = entratePerse(attuale, nuovo), saldi = saldiPersi(attuale, nuovo), valori = valoriPersi(attuale, nuovo);
   const trasferimenti = trasferimentiPersi(attuale, nuovo), impostazioni = impostazioniPerse(attuale, nuovo), appunti = appuntiPersi(attuale, nuovo);
-  const anni = anniPersi(attuale, nuovo);
+  const anni = anniPersi(attuale, nuovo), bollette = bollettePerse(attuale, nuovo);
   return {
     numero: spese.numero + movimenti.numero + fisse.numero + entrate.numero + saldi.numero + valori.numero + trasferimenti.numero
-      + impostazioni.numero + appunti.numero + anni.numero,
-    spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni,
+      + impostazioni.numero + appunti.numero + anni.numero + bollette.numero,
+    spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni, bollette,
   };
 }
 
@@ -186,7 +199,7 @@ const numero = (x) => x?.numero ?? 0;
  */
 const anniTesto = (anni) => (anni.numero === 1 ? `l'anno ${anni.anni[0]} aperto nell'app` : `gli anni ${elenca(anni.anni.map(String))} aperti nell'app`);
 
-export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni }) {
+export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni, bollette }) {
   return elenca([
     numero(anni) && anniTesto(anni),
     numero(spese) && descriviPerse(spese),
@@ -199,11 +212,12 @@ export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi, valor
     trasferimenti?.cointestato && 'l\'attivazione del conto cointestato',
     numero(impostazioni) && modifiche(impostazioni.numero, 'alle impostazioni'),
     numero(appunti) && `${appunti.numero} ${appunti.numero === 1 ? 'appunto' : 'appunti'}`,
+    numero(bollette) && `${bollette.numero} ${bollette.numero === 1 ? 'bolletta inserita o cambiata' : 'bollette inserite o cambiate'} sul telefono`,
   ].filter(Boolean));
 }
 
 /** Testo della spunta di conferma: "cancella le 2 spese inserite a mano, la modifica ai movimenti e …". */
-export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni }) {
+export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni, bollette }) {
   const parte = (n, uno, molti) => (n === 1 ? uno : `le ${n} ${molti}`);
   return `cancella ${elenca([
     numero(anni) && anniTesto(anni),
@@ -217,6 +231,7 @@ export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi, 
     trasferimenti?.cointestato && 'l\'attivazione del conto cointestato',
     numero(impostazioni) && parte(impostazioni.numero, 'la modifica alle impostazioni', 'modifiche alle impostazioni'),
     numero(appunti) && parte(appunti.numero, 'l\'appunto', 'appunti'),
+    numero(bollette) && parte(bollette.numero, 'la bolletta inserita o cambiata sul telefono', 'bollette inserite o cambiate sul telefono'),
   ].filter(Boolean))}`;
 }
 

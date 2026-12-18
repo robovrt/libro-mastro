@@ -139,4 +139,5 @@ export const haModificheManuali = (libro) => speseManuali(libro).length > 0 || m
   || entrateDelTelefono(libro).length > 0 || saldiReali(libro).length > 0 || valoriModificati(libro).length > 0
   || (libro?.trasferimenti ?? []).length > 0 || !!(libro?.conti && contoCointestato(libro))
   || impostazioniCambiate(libro).length > 0 || !!libro?.impostazioni || (libro?.appunti ?? []).length > 0
-  || (libro?.ultimoAnno ?? libro?.anno) > libro?.anno;
+  || (libro?.ultimoAnno ?? libro?.anno) > libro?.anno
+  || (libro?.bollette ?? []).some((b) => b.origine === 'manuale' || b.modificata) || (libro?.bolletteEliminate ?? []).length > 0;
