@@ -20,7 +20,7 @@ function Barre({ mesi, serie, etichetta }) {
   const max = Math.max(1, ...tutti), min = Math.min(0, ...tutti);
   const y = (v) => basso - ((v - min) / (max - min)) * (basso - alto);
   const passo = W / mesi.length, larga = (passo - 6) / serie.length;
-  return html`<svg class="grafico" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${etichetta}>
+  return html`<svg class="grafico-svg" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${etichetta}>
     <line x1="0" x2=${W} y1=${y(0)} y2=${y(0)} class="asse" />
     ${mesi.map((m, i) => serie.map((s, j) => {
       const v = s.valori[i], y0 = y(0), yv = y(v);
@@ -37,7 +37,7 @@ function Linea({ serie }) {
   if (punti.length < 2) return html`<p class="sec">Servono almeno due mesi con il patrimonio scritto.</p>`;
   const max = Math.max(...punti.map(([, v]) => v)), min = Math.min(...punti.map(([, v]) => v));
   const x = (i) => 6 + i * (308 / (serie.length - 1)), y = (v) => 70 - ((v - min) / ((max - min) || 1)) * 62;
-  return html`<svg class="grafico linea" viewBox="0 0 320 90" role="img" aria-label="Σ core mese per mese">
+  return html`<svg class="grafico-svg linea" viewBox="0 0 320 90" role="img" aria-label="Σ core mese per mese">
     <polyline points=${punti.map(([i, v]) => `${x(i)},${y(v)}`).join(' ')} />
     ${punti.map(([i, v]) => html`<circle cx=${x(i)} cy=${y(v)} r="3"><title>${breve(serie[i].chiave)}: ${euro(v)}</title></circle>`)}
     ${serie.map((s, i) => html`<text x=${x(i)} y="88" text-anchor="middle">${iniziale(s.chiave)}</text>`)}
