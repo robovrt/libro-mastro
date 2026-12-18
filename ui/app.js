@@ -18,9 +18,11 @@ import { NuovoAnno } from './nuovoanno.js';
 import { Bollette, Bolletta } from './bollette.js';
 import { Abbonamenti, Abbonamento } from './abbonamenti.js';
 import { Statistiche } from './statistiche.js';
+import { conIndietro, genitore, nuovaCronologia } from './indietro.js';
 import { testoErrore, GENERICO } from '../engine/errori.js';
 
 const DURATA_ANNULLA = 10_000; // ms, SPEC §2.9
+const cronologia = nuovaCronologia(location.hash || '#mese');
 
 const SCHERMATE = [...SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI, NUOVO_ANNO, BOLLETTE, BOLLETTA, ABBONAMENTI, ABBONAMENTO, STATISTICHE];
 /**
@@ -91,7 +93,7 @@ function App({ suNuovaVersione }) {
     } catch (e) { alert(`Annulla non riuscito. ${testoErrore(e) ?? GENERICO}`); }
   };
   useEffect(() => {
-    const cambia = () => { setIndirizzo(daIndirizzo()); window.scrollTo(0, 0); };
+    const cambia = () => { cronologia.cambia(location.hash || '#mese'); setIndirizzo(daIndirizzo()); window.scrollTo(0, 0); };
     addEventListener('hashchange', cambia);
     suNuovaVersione?.((fn) => setAggiorna(() => fn));
     return () => removeEventListener('hashchange', cambia);
@@ -107,7 +109,11 @@ function App({ suNuovaVersione }) {
       ${id === 'mese' ? html`<${Mese} key=${giro} />` : html`
         <header class="testata">
           <h1>${titolo}</h1>
-          ${id !== 'impostazioni' && html`<a class="tasto-icona" href="#impostazioni" aria-label="Impostazioni">${Icona.impostazioni()}</a>`}
+          <div class="azioni">
+            ${conIndietro(id, arg) && html`<button type="button" class="tasto-icona" aria-label="Indietro"
+              onClick=${() => { if (cronologia.puoTornare()) history.back(); else location.hash = genitore(id, arg); }}>${Icona.indietro()}</button>`}
+            ${id !== 'impostazioni' && html`<a class="tasto-icona" href="#impostazioni" aria-label="Impostazioni">${Icona.impostazioni()}</a>`}
+          </div>
         </header>
         ${id === 'spesa' ? html`<${Spesa} onRegistrata=${setAvviso} />`
           : id === 'buste' ? html`<${Buste} key=${mese ?? 'oggi'} chiaveIniziale=${mese} />`

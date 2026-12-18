@@ -372,3 +372,4 @@ select.campo:disabled { opacity: .55; }
 .categoria-stat.scelta .nome { color: var(--accento); font-weight: 650; }
 .confronto-cat { display: grid; gap: 2px; padding: 6px 0; border-top: 1px solid var(--card-bordo); }
 .confronto-cat .nome { overflow-wrap: anywhere; }
+.due-mesi { display: grid; gap: 10px; }

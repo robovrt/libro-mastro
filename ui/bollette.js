@@ -156,7 +156,7 @@ export function Bolletta({ arg }) {
     ${s.errore && html`<p class="avviso-errore" role="status">${s.errore}</p>`}
     <section class="card">
       <p class="lbl">${b ? 'Bolletta' : 'Nuova bolletta'}</p>
-      <div class="tasti">
+      <div class="due-mesi">
         ${etichetta('Dal mese', html`<${SceltaMese} valore=${campi.da} mesi=${mesi} onScegli=${(v) => cambia({ da: v, a: campi.a < v ? v : campi.a })} />`)}
         ${etichetta('Al mese', html`<${SceltaMese} valore=${campi.a} mesi=${mesi} min=${campi.da} onScegli=${(v) => cambia({ a: v })} />`)}
       </div>
