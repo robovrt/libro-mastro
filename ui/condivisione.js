@@ -4,6 +4,8 @@
 import { useState, useEffect } from '../vendor/preact-htm.js';
 import { creaBackup } from '../dati/salvataggio.js';
 import { VERSIONE } from '../versione.js';
+import { segnaBackup } from '../dati/archivio.js';
+import { oggiLocale } from '../dati/importazione.js';
 
 /**
  * Prepara il backup dei dati (impronta, modello in base64): da fare prima del tocco.
@@ -12,8 +14,8 @@ import { VERSIONE } from '../versione.js';
  * @returns {Promise<{ nome: string, testo: string, file: File }>}
  */
 export async function preparaBackup(dati) {
-  const { nome, testo } = await creaBackup(dati, { versioneApp: VERSIONE });
-  return { nome, testo, file: new File([testo], nome.replace(/\.json$/, '.txt'), { type: 'text/plain' }) };
+  const { nome, testo, impronta } = await creaBackup(dati, { versioneApp: VERSIONE });
+  return { nome, testo, impronta, file: new File([testo], nome.replace(/\.json$/, '.txt'), { type: 'text/plain' }) };
 }
 
 /**
@@ -36,6 +38,9 @@ export function useBackupPronto(dati) {
  * `salvato` = il backup è stato condiviso o scaricato.
  */
 const ok = (testo) => ({ testo, tipo: 'ok', salvato: true });
+
+/** Ricorda il backup salvato fuori dal telefono (§2.22). Se non riesce, il backup è comunque salvato: nessun messaggio. */
+const ricorda = (pronto, modo) => { segnaBackup({ data: oggiLocale(), modo, impronta: pronto.impronta }).catch(() => {}); };
 const attenzione = (testo, salvato = false) => ({ testo, tipo: 'attenzione', salvato });
 
 /**
@@ -48,6 +53,7 @@ export function scaricaBackup(pronto) {
   const a = Object.assign(document.createElement('a'), { href: url, download: pronto.nome });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  ricorda(pronto, 'scaricato');
   return ok(`Backup "${pronto.nome}" salvato nella cartella Download.`);
 }
 
@@ -70,7 +76,7 @@ export function condividiBackup(pronto) {
   let richiesta;
   try { richiesta = navigator.share({ files: [pronto.file], title: 'Backup Libro Mastro' }); } catch (e) { richiesta = Promise.reject(e); }
   return Promise.resolve(richiesta).then(
-    () => ok(`Backup "${pronto.file.name}" condiviso. Controlla in OneDrive che il caricamento sia finito.`),
+    () => { ricorda(pronto, 'condiviso'); return ok(`Backup "${pronto.file.name}" condiviso. Controlla in OneDrive che il caricamento sia finito.`); },
     (e) => (e?.name === 'AbortError' ? null : passaAScarica('La condivisione non è riuscita.')),
   );
 }

@@ -27,7 +27,7 @@ function daBase64(testo) {
 /**
  * @param {{ libro: object, modello: { nome, data, sha256, bytes: Uint8Array } | null }} dati
  * @param {{ versioneApp: string, ora?: Date }} opzioni
- * @returns {Promise<{ nome: string, testo: string }>}
+ * @returns {Promise<{ nome: string, testo: string, impronta: string }>}
  */
 export async function creaBackup({ libro, modello }, { versioneApp, ora = new Date() }) {
   const creato = ora.toISOString();
@@ -41,7 +41,7 @@ export async function creaBackup({ libro, modello }, { versioneApp, ora = new Da
     modello: modello && { nome: modello.nome, data: modello.data, sha256: await sha256(modello.bytes), base64: inBase64(modello.bytes) },
   };
   const giorno = `${ora.getFullYear()}-${String(ora.getMonth() + 1).padStart(2, '0')}-${String(ora.getDate()).padStart(2, '0')}`;
-  return { nome: nomeBackup(giorno), testo: JSON.stringify(contenuto) };
+  return { nome: nomeBackup(giorno), testo: JSON.stringify(contenuto), impronta: contenuto.impronta };
 }
 
 /**

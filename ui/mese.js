@@ -10,6 +10,7 @@ import { nomeMese } from '../engine/calendario.js';
 import { formattaEuro } from '../engine/soldi.js';
 import { Icona } from './icone.js';
 import { AvvisoNuovoAnno } from './nuovoanno.js';
+import { PromemoriaBackup } from './promemoria.js';
 import { RiquadroAppunti } from './appunti.js';
 import { testoErrore, GENERICO } from '../engine/errori.js';
 
@@ -152,6 +153,7 @@ export function Mese() {
           <a class="tasto-piccolo" href=${`#buste/${fisse.chiave}`}>Vedi</a>
         </p>`}
       <${AvvisoNuovoAnno} libro=${stato.libro} oggi=${stato.oggi} />
+      <${PromemoriaBackup} />
       <${Principale} r=${r} />
       <${Settimane} r=${r} />
       <${Categorie} r=${r} />

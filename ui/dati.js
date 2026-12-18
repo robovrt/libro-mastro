@@ -3,7 +3,8 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { preparaImport, oggiLocale, perditeSostituzione, descriviPerdite, testoConfermaPerdite, controllaSostituzione } from '../dati/importazione.js';
 import { leggiBackup, nomeBackup } from '../dati/salvataggio.js';
-import { leggiDati, salvaDati, proteggiDati, datiProtetti } from '../dati/archivio.js';
+import { leggiDati, salvaDati, proteggiDati, datiProtetti, leggiCopie, leggiUltimoBackup } from '../dati/archivio.js';
+import { copieOrdinate } from '../dati/copie.js';
 import { condividiBackup, scaricaBackup, useBackupPronto } from './condivisione.js';
 import { Errore, testoErrore, GENERICO } from '../engine/errori.js';
 import { improntaLibro, breve } from '../dati/impronta.js';
@@ -17,7 +18,10 @@ const euro = (x) => (typeof x === 'number' ? x.toLocaleString('it-IT', { minimum
 /** Stato dei dati salvati sul telefono, con l'impronta calcolata sul Libro riletto. */
 async function statoSalvato() {
   const { libro, modello } = await leggiDati();
-  return { libro, modello, impronta: libro ? await improntaLibro(libro) : null, protetti: await datiProtetti() };
+  return {
+    libro, modello, impronta: libro ? await improntaLibro(libro) : null, protetti: await datiProtetti(),
+    copie: await leggiCopie(), ultimoBackup: await leggiUltimoBackup(),
+  };
 }
 
 /**
@@ -45,11 +49,11 @@ function Messaggio({ msg }) {
 }
 
 /** Avviso del §2.11: spese inserite a mano e modifiche alle fisse che verrebbero cancellate, backup e spunta di conferma. */
-function SpesePerse({ perse, confermato, onConferma, onBackup, occupato, azione }) {
+function SpesePerse({ perse, confermato, onConferma, onBackup, occupato, azione, dove = 'nel file' }) {
   if (!perse.numero) return null;
   const uno = perse.numero === 1;
   return html`
-    <p class="avviso-errore">Sul telefono ${uno ? 'c\'è' : 'ci sono'} ${descriviPerdite(perse)} che non ${uno ? 'è' : 'sono'} nel file: ${azione} ${uno ? 'verrà cancellata' : 'verranno cancellate'}.</p>
+    <p class="avviso-errore">Sul telefono ${uno ? 'c\'è' : 'ci sono'} ${descriviPerdite(perse)} che non ${uno ? 'è' : 'sono'} ${dove}: ${azione} ${uno ? 'verrà cancellata' : 'verranno cancellate'}.</p>
     <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onBackup}>Salva prima un backup</button>
     <label class="spunta">
       <input type="checkbox" checked=${confermato} onChange=${(ev) => onConferma(ev.currentTarget.checked)} />
@@ -102,19 +106,34 @@ function AnteprimaRipristino({ backup, giaDati, perse, confermato, onConfermaPer
   return html`
     <section class="card">
       <p class="lbl">Anteprima del ripristino</p>
+      ${backup.copia ? html`<div class="riga"><span>Copia automatica del</span><span class="tnum">${dataIt(backup.creato)}</span></div>` : html`
       <div class="riga"><span>Backup del</span><span class="tnum">${new Date(backup.creato).toLocaleString('it-IT')}</span></div>
-      <div class="riga"><span>Creato con la versione</span><span class="tnum">${backup.versioneApp}</span></div>
+      <div class="riga"><span>Creato con la versione</span><span class="tnum">${backup.versioneApp}</span></div>`}
       <div class="riga"><span>Movimenti</span><span class="tnum">${backup.libro.movimenti?.length ?? 0}</span></div>
       <div class="riga"><span>Modello per l'export</span><span>${backup.modello ? 'presente' : 'assente'}</span></div>
       <${Impronta} nome="B · Impronta dei dati" valore=${backup.impronta} />
-      ${giaDati && html`<p class="avviso-attenzione">I dati attuali del telefono verranno sostituiti da quelli del backup.</p>`}
+      ${giaDati && html`<p class="avviso-attenzione">I dati attuali del telefono verranno sostituiti da quelli ${backup.copia ? 'della copia' : 'del backup'}.</p>`}
       <${SpesePerse} perse=${perse} confermato=${confermato} onConferma=${onConfermaPerse}
-        onBackup=${onBackup} occupato=${occupato} azione="con il ripristino" />
+        onBackup=${onBackup} occupato=${occupato} azione="con il ripristino" dove=${backup.copia ? 'nella copia' : 'nel backup'} />
       <div class="tasti">
         <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onAnnulla}>Annulla</button>
         <button type="button" class="tasto" disabled=${occupato || (perse.numero > 0 && !confermato)} onClick=${onConferma}>Ripristina</button>
       </div>
     </section>`;
+}
+
+/** Copie automatiche sul telefono (§2.22): la più recente per prima, con Ripristina. */
+function CopieAutomatiche({ copie, occupato, onRipristina }) {
+  const elenco = copieOrdinate(copie);
+  return html`<section class="card">
+    <p class="lbl">Copie automatiche sul telefono</p>
+    <p class="sec">Prima della prima modifica di ogni giorno, e prima di ogni import o ripristino, l'app conserva una copia dei dati: le ultime 7. Servono se sbagli qualcosa; se perdi il telefono si perdono con lui, per questo serve anche il backup.</p>
+    ${elenco.length === 0 ? html`<p class="sec">Ancora nessuna copia: la prima arriva con la prossima modifica.</p>` : elenco.map((c) => html`
+      <div class="riga copia">
+        <span>${dataIt(c.data)} <span class="sec">· ${c.motivo === 'import' ? 'prima di un import o ripristino' : 'prima delle modifiche del giorno'}</span></span>
+        <button type="button" class="tasto-piccolo" disabled=${occupato} onClick=${() => onRipristina(c)}>Ripristina</button>
+      </div>`)}
+  </section>`;
 }
 
 export function Dati() {
@@ -164,16 +183,29 @@ export function Dati() {
   const confermaRipristino = () => esegui(async () => {
     const nuovo = await salvaEVerifica({ libro: backup.libro, modello: backup.modello }, backup.impronta, { confermato });
     setStato(nuovo); setBackup(null);
-    setMsg({ testo: `Backup ripristinato e riletto: impronta dei dati uguale (${breve(nuovo.impronta)}).` });
+    setMsg({ testo: `${backup.copia ? 'Copia' : 'Backup'} ripristinat${backup.copia ? 'a' : 'o'} e rilett${backup.copia ? 'a' : 'o'}: impronta dei dati uguale (${breve(nuovo.impronta)}).` });
   });
+
+  /** Ripristino di una copia automatica (§2.22): stessa anteprima e stesse protezioni di un backup; il modello resta quello di adesso. */
+  const apriCopia = (c) => esegui(async () => {
+    setProva(null); setConfermato(false);
+    setBackup({ copia: true, creato: c.data, libro: c.libro, modello: stato.modello, impronta: await improntaLibro(c.libro) });
+    window.scrollTo(0, 0);
+  });
+
+  /** Dopo un backup salvato: aggiorna "Ultimo backup fuori dal telefono" senza rileggere. */
+  const salvato = (r, modo) => {
+    if (r?.salvato && pronto) setStato((s) => ({ ...s, ultimoBackup: { data: oggiLocale(), modo, impronta: pronto.impronta } }));
+    return r;
+  };
 
   /** Condividi → OneDrive (navigator.share subito, nel tocco), oppure Scarica → Download (ui/condivisione.js). */
   const condividi = () => {
     const richiesta = condividiBackup(pronto);
     setOccupato(true); setMsg(null);
-    richiesta.then(setMsg, (e) => setMsg({ errore: true, testo: testoErrore(e) ?? GENERICO })).finally(() => setOccupato(false));
+    richiesta.then((r) => setMsg(salvato(r, 'condiviso')), (e) => setMsg({ errore: true, testo: testoErrore(e) ?? GENERICO })).finally(() => setOccupato(false));
   };
-  const scarica = () => { setMsg(scaricaBackup(pronto)); };
+  const scarica = () => { setMsg(salvato(scaricaBackup(pronto), 'scaricato')); };
 
   const libro = stato?.libro;
   return html`
@@ -204,9 +236,11 @@ export function Dati() {
           <button type="button" class="tasto" disabled=${occupato || !pronto} onClick=${condividi}>Condividi</button>
           <button type="button" class="tasto secondario" disabled=${occupato || !pronto} onClick=${scarica}>Scarica</button>
         </div>
+        <div class="riga"><span>Ultimo backup fuori dal telefono</span><span class="tnum">${stato.ultimoBackup ? `${dataIt(stato.ultimoBackup.data)} (${stato.ultimoBackup.modo})` : 'mai'}</span></div>
         <p class="sec">Condividi → OneDrive → cartella "Backup Libro Mastro" (non nella cartella del codice). Scarica → cartella Download del telefono. Il nome sarà ${nomeBackup(oggiLocale())}.</p>`}
       <button type="button" class="tasto secondario" disabled=${occupato} onClick=${() => sceltaBackup.current.click()}>Ripristina un backup</button>
       <input ref=${sceltaBackup} type="file" accept=${TIPI_BACKUP} hidden onChange=${apriBackup} />
       <p class="sec">Il backup contiene tutti i tuoi dati e il file Excel: trattalo come l'Excel.</p>
-    </section>`;
+    </section>
+    ${libro && html`<${CopieAutomatiche} copie=${stato.copie} occupato=${occupato} onRipristina=${apriCopia} />`}`;
 }

@@ -339,3 +339,8 @@ select.campo:disabled { opacity: .55; }
 .fissa-anno-corpo { display: grid; gap: 10px; padding: 0 0 14px; }
 .interruttore { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
 .interruttore input { width: 22px; height: 22px; accent-color: var(--accento); }
+
+/* ---------- Copie automatiche e promemoria del backup (SPEC §2.22) ---------- */
+.riga.copia { align-items: center; padding: 6px 0; border-top: 1px solid var(--card-bordo); }
+.riga.copia > span { min-width: 0; overflow-wrap: anywhere; }
+.riga.copia .tasto-piccolo { flex: 0 1 auto; max-width: 50%; white-space: normal; overflow-wrap: anywhere; }

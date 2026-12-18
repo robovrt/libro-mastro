@@ -4,7 +4,7 @@
 //   si scarica da sola e diventa attiva quando si tocca "Aggiorna".
 // - In locale (npm run dev): prima la rete, la copia solo se il server è spento (per provare l'offline).
 // VERSIONE deve coincidere con src/versione.js e FILE con i file di src/ (verificato dai test).
-const VERSIONE = '0.14.0';
+const VERSIONE = '0.15.0';
 const CACHE = `libro-mastro-${VERSIONE}`;
 const FILE = [
   './',
@@ -12,6 +12,7 @@ const FILE = [
   'manifest.webmanifest',
   'versione.js',
   'dati/archivio.js',
+  'dati/copie.js',
   'dati/importazione.js',
   'dati/impronta.js',
   'dati/salvataggio.js',
@@ -61,6 +62,7 @@ const FILE = [
   'ui/nuovo.js',
   'ui/nuovoanno.js',
   'ui/patrimonio.js',
+  'ui/promemoria.js',
   'ui/schermate.js',
   'ui/spesa.js',
   'ui/stile.css',
