@@ -1,6 +1,6 @@
 // Investimenti e patrimonio (SPEC §2.7, §2.15): righe 76–98 del Cash Flow, da consultare e modificare mese per mese.
 // I numeri vengono da calcolaLibro (gli stessi del file); le modifiche restituiscono un libro nuovo.
-import { periodiDelLibro } from './calendario.js';
+import { periodiDi, annoDelPeriodo } from './calendario.js';
 import { UNITA } from './soldi.js';
 import { Errore } from './errori.js';
 
@@ -32,14 +32,16 @@ export function riepilogoPatrimonio(libro, ris, chiave) {
   if (i < 0) return null;
   const p = ris.periodi[i];
   const salvato = libro.periodi?.[chiave] ?? {};
+  // Totali e grafico dell'anno del mese mostrato (§2.20).
+  const anno = annoDelPeriodo(p), tot = ris.anni?.[anno] ?? ris.anno;
   return {
     chiave, precedente: ris.periodi[i - 1]?.chiave ?? null, successivo: ris.periodi[i + 1]?.chiave ?? null,
     investimenti: p.investimenti, patrimonio: p.patrimonio,
     anno: {
-      totaleInvestimenti: ris.anno.totaleInvestimenti, deltaCore: ris.anno.deltaCore, deltaCorePerc: ris.anno.deltaCorePerc,
-      deltaBtc: ris.anno.deltaBtc, deltaBtcPerc: ris.anno.deltaBtcPerc,
+      numero: anno, totaleInvestimenti: tot.totaleInvestimenti, deltaCore: tot.deltaCore, deltaCorePerc: tot.deltaCorePerc,
+      deltaBtc: tot.deltaBtc, deltaBtcPerc: tot.deltaBtcPerc,
     },
-    serie: ris.periodi.map((x) => ({ chiave: x.chiave, core: x.patrimonio.core, btc: x.patrimonio.btc })),
+    serie: ris.periodi.filter((x) => annoDelPeriodo(x) === anno).map((x) => ({ chiave: x.chiave, core: x.patrimonio.core, btc: x.patrimonio.btc })),
     modificata: salvato.valoriModificati ?? null,
   };
 }
@@ -51,7 +53,7 @@ export function riepilogoPatrimonio(libro, ris, chiave) {
 export function conValore(libro, chiave, gruppo, id, valore, oggi) {
   const c = campo(gruppo, id);
   if (!c) throw new Errore('Valore non trovato.');
-  if (!periodiDelLibro(libro.anno).some((p) => p.chiave === chiave)) throw new Errore('Il mese non è nel libro.');
+  if (!periodiDi(libro).some((p) => p.chiave === chiave)) throw new Errore('Il mese non è nel libro.');
   if (valore === null ? !c.ignoto : (!Number.isInteger(valore) || valore < 0 || valore >= LIMITE)) {
     throw new Errore('Scrivi un importo uguale o maggiore di zero.');
   }

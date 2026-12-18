@@ -3,7 +3,7 @@ import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
 import { applicaTema, seguiTelefono } from './tema.js';
 import { registraServiceWorker } from './aggiornamento.js';
 import { Icona } from './icone.js';
-import { SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI, InArrivo, PaginaImpostazioni } from './schermate.js';
+import { SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI, NUOVO_ANNO, InArrivo, PaginaImpostazioni } from './schermate.js';
 import { Mese } from './mese.js';
 import { Spesa, eliminaSpesa } from './spesa.js';
 import { Buste } from './buste.js';
@@ -14,11 +14,12 @@ import { Trasferimento } from './trasferimento.js';
 import { AttivaCointestato } from './cointestato.js';
 import { ImpostazioniLibro, SEZIONI } from './impostazioni.js';
 import { Appunti } from './appunti.js';
+import { NuovoAnno } from './nuovoanno.js';
 import { testoErrore, GENERICO } from '../engine/errori.js';
 
 const DURATA_ANNULLA = 10_000; // ms, SPEC §2.9
 
-const SCHERMATE = [...SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI];
+const SCHERMATE = [...SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI, NUOVO_ANNO];
 /**
  * La schermata si legge dall'indirizzo (#mese, #buste, …): così il tasto Indietro del telefono funziona.
  * #buste/AAAA-MM e #movimenti/AAAA-MM aprono un mese preciso (SPEC §2.10, §2.12);
@@ -97,7 +98,7 @@ function App({ suNuovaVersione }) {
     : id === 'trasferimento' && arg ? 'Modifica trasferimento'
     : id === 'impostazioni' && arg ? SEZIONI.find((s) => s.id === arg.split('/')[0])?.nome ?? schermata.titolo : schermata.titolo;
   const attiva = id === 'movimento' ? 'movimenti' : id === 'spesa' ? 'nuovo' : ['entrata', 'trasferimento'].includes(id) ? (arg ? 'patrimonio' : 'nuovo')
-    : id === 'cointestato' ? 'patrimonio' : id === 'appunti' ? 'mese' : id;
+    : id === 'cointestato' ? 'patrimonio' : id === 'appunti' ? 'mese' : id === 'nuovo-anno' ? 'impostazioni' : id;
   return html`
     <div class="app">
       ${id === 'mese' ? html`<${Mese} key=${giro} />` : html`
@@ -113,6 +114,7 @@ function App({ suNuovaVersione }) {
           : id === 'trasferimento' ? html`<${Trasferimento} key=${arg || 'nuovo'} arg=${arg} />`
           : id === 'cointestato' ? html`<${AttivaCointestato} />`
           : id === 'appunti' ? html`<${Appunti} />`
+          : id === 'nuovo-anno' ? html`<${NuovoAnno} />`
           : id === 'impostazioni' && arg ? html`<${ImpostazioniLibro} key=${arg} arg=${arg} />`
           : id === 'patrimonio' ? html`<${Patrimonio} key=${arg || 'conti'} arg=${arg} />` : html`
         <main class="schermata">

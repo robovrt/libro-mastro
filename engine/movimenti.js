@@ -1,6 +1,6 @@
 // Movimenti (SPEC §2.12): elenco del mese per giorno, filtri, modifica ed eliminazione. Nessuno schermo e nessun
 // salvataggio qui: le funzioni restituiscono un libro nuovo e non toccano quello ricevuto. I numeri li ricalcola il motore.
-import { mesiGriglia, periodiDelLibro, meseDi } from './calendario.js';
+import { mesiDi, periodiDi, meseDi } from './calendario.js';
 import { somma } from './soldi.js';
 import { quotaMia } from './cashflow.js';
 import { MANUALE, controllaSpesa } from './spesa.js';
@@ -17,17 +17,17 @@ export const FILTRI = [
   { id: 'rimborsi', nome: 'Rimborsi' },
 ];
 
-/** I 13 mesi della griglia "Spese variabili" (§1.3). */
-export const mesiMovimenti = (libro) => mesiGriglia(libro.anno);
+/** I mesi della griglia "Spese variabili" (§1.3), su tutti gli anni aperti (§2.20). */
+export const mesiMovimenti = (libro) => mesiDi(libro);
 
 /** Il primo gennaio della griglia non è il mese di spesa di nessun periodo: non entra nel Cash Flow. */
-export const fuoriCashFlow = (libro, mese) => mese < periodiDelLibro(libro.anno)[0].chiave;
+export const fuoriCashFlow = (libro, mese) => mese < periodiDi(libro)[0].chiave;
 
 /** Mese all'apertura: quello di oggi se è nella griglia, altrimenti il periodo più vicino (come il Mese). */
 export function meseInizialeMovimenti(libro, oggi) {
   const mesi = mesiMovimenti(libro), m = meseDi(oggi);
   if (mesi.includes(m)) return m;
-  const periodi = periodiDelLibro(libro.anno);
+  const periodi = periodiDi(libro);
   return m < mesi[0] ? periodi[0].chiave : periodi.at(-1).chiave;
 }
 

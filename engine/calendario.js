@@ -26,17 +26,28 @@ export const giornoSettimana = (dataISO) => (new Date(`${dataISO}T00:00:00Z`).ge
 
 /**
  * Periodi del libro: il periodo k unisce le entrate del mese (gennaio + k) e le spese del mese successivo.
- * La chiave del periodo è il mese di spesa.
+ * La chiave del periodo è il mese di spesa. Dal primo anno all'ultimo (§2.20): 12 periodi per anno, di seguito.
  */
-export function periodiDelLibro(anno) {
-  return Array.from({ length: 12 }, (_, k) => {
-    const meseEntrate = meseISO(anno, k + 1);
+export function periodiDelLibro(anno, ultimo = anno) {
+  return Array.from({ length: 12 * (ultimo - anno + 1) }, (_, k) => {
+    const meseEntrate = aggiungiMesi(meseISO(anno, 1), k);
     return { indice: k, chiave: aggiungiMesi(meseEntrate, 1), meseEntrate };
   });
 }
 
-/** I 13 mesi della griglia "Spese variabili": gennaio dell'anno → gennaio dell'anno dopo. */
-export const mesiGriglia = (anno) => Array.from({ length: 13 }, (_, i) => aggiungiMesi(meseISO(anno, 1), i));
+/** I mesi della griglia "Spese variabili": gennaio del primo anno → gennaio dopo l'ultimo anno (13 per un anno). */
+export const mesiGriglia = (anno, ultimo = anno) => Array.from({ length: 12 * (ultimo - anno + 1) + 1 }, (_, i) => aggiungiMesi(meseISO(anno, 1), i));
+
+/** Ultimo anno aperto del libro (§2.20): `ultimoAnno`, se manca l'anno del file. */
+export const ultimoAnnoDi = (libro) => libro.ultimoAnno ?? libro.anno;
+/** Gli anni del libro, dal primo all'ultimo. */
+export const anniDi = (libro) => Array.from({ length: ultimoAnnoDi(libro) - libro.anno + 1 }, (_, i) => libro.anno + i);
+/** Tutti i periodi del libro, su tutti gli anni aperti. */
+export const periodiDi = (libro) => periodiDelLibro(libro.anno, ultimoAnnoDi(libro));
+/** Tutti i mesi della griglia, su tutti gli anni aperti. */
+export const mesiDi = (libro) => mesiGriglia(libro.anno, ultimoAnnoDi(libro));
+/** Anno di un periodo: quello del suo mese di entrate (il periodo di dicembre paga gennaio dell'anno dopo). */
+export const annoDelPeriodo = (p) => Number(p.meseEntrate.slice(0, 4));
 
 /**
  * Settimane del mese come nel file: lunedì–domenica; un pezzo di 2 giorni o meno

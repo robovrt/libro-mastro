@@ -1,5 +1,5 @@
 // Motore di calcolo del Libro Mastro (vedi SPEC.md §2). Tutti gli importi in millesimi.
-import { periodiDelLibro, meseDi, mesiGriglia } from './calendario.js';
+import { periodiDi, meseDi, mesiGriglia, annoDelPeriodo, anniDi } from './calendario.js';
 import { somma, arrotondaCentesimi } from './soldi.js';
 
 export const TIPI_ENTRATA = ['stipendio', 'buoniPasto', 'interessi', 'rimborso730', 'cedola', 'extra'];
@@ -15,7 +15,7 @@ export function calcolaGriglia(libro) {
   const perGiorno = new Map();       // data
   const perMese = new Map();         // mese
   const perVoce = new Map();         // voce (13 mesi della griglia)
-  const mesi = new Set(mesiGriglia(libro.anno));
+  const mesi = new Set(mesiGriglia(libro.anno));   // totale per voce: i 13 mesi del primo anno, come la colonna OY del file
   const aggiungi = (mappa, chiave, v) => mappa.set(chiave, (mappa.get(chiave) ?? 0) + v);
   for (const m of libro.movimenti) {
     const mese = meseDi(m.data), q = quotaMia(m);
@@ -48,7 +48,8 @@ function delta(valore, precedente, versato = 0) {
 
 /**
  * Calcola tutti i periodi del libro.
- * @returns {{ periodi: object[], anno: object, griglia: object }}
+ * @returns {{ periodi: object[], anno: object, anni: Record<number, object>, griglia: object }}
+ * `anno` = totali del primo anno (colonne AD e AF del file); `anni` = totali di ciascun anno del libro (§2.20).
  */
 export function calcolaLibro(libro) {
   const griglia = calcolaGriglia(libro);
@@ -56,7 +57,7 @@ export function calcolaLibro(libro) {
   const risultati = [];
   let prec = null;
 
-  for (const per of periodiDelLibro(libro.anno)) {
+  for (const per of periodiDi(libro)) {
     const dati = libro.periodi?.[per.chiave] ?? {};
 
     // Entrate (mese precedente al mese di spesa)
@@ -115,7 +116,8 @@ export function calcolaLibro(libro) {
     prec = r;
   }
 
-  return { periodi: risultati, anno: totaliAnno(risultati, vociFisse), griglia };
+  const anni = Object.fromEntries(anniDi(libro).map((a) => [a, totaliAnno(risultati.filter((p) => annoDelPeriodo(p) === a), vociFisse)]));
+  return { periodi: risultati, anno: anni[libro.anno], anni, griglia };
 }
 
 function totaliAnno(periodi, vociFisse) {

@@ -9,6 +9,7 @@ import { avvisoMeseScorso, descriviNonSpuntate } from '../engine/buste.js';
 import { nomeMese } from '../engine/calendario.js';
 import { formattaEuro } from '../engine/soldi.js';
 import { Icona } from './icone.js';
+import { AvvisoNuovoAnno } from './nuovoanno.js';
 import { RiquadroAppunti } from './appunti.js';
 import { testoErrore, GENERICO } from '../engine/errori.js';
 
@@ -150,6 +151,7 @@ export function Mese() {
           <span>${descriviNonSpuntate(fisse)}</span>
           <a class="tasto-piccolo" href=${`#buste/${fisse.chiave}`}>Vedi</a>
         </p>`}
+      <${AvvisoNuovoAnno} libro=${stato.libro} oggi=${stato.oggi} />
       <${Principale} r=${r} />
       <${Settimane} r=${r} />
       <${Categorie} r=${r} />

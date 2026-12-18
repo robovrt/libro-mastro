@@ -1,6 +1,6 @@
 // Buste e fisse (SPEC §2.10, §2.8): numeri della schermata e modifiche del mese. Nessuno schermo e nessun salvataggio qui:
 // i numeri vengono da calcolaLibro (gli stessi del Cash Flow); le modifiche restituiscono un libro nuovo e non toccano quello ricevuto.
-import { periodiDelLibro, meseDi, aggiungiMesi, nomeMese } from './calendario.js';
+import { periodiDi, meseDi, aggiungiMesi, nomeMese } from './calendario.js';
 import { somma, formattaEuro } from './soldi.js';
 import { speseManuali, contiPersonali } from './spesa.js';
 import { entrateDelTelefono } from './entrate.js';
@@ -90,7 +90,7 @@ function controllaImporto(importo) {
 /** Cambia una fissa del periodo e la segna come modificata oggi (§2.10). */
 function modificaFissa(libro, chiave, idFissa, oggi, cambia) {
   if (!libro.vociFisse.some((v) => v.id === idFissa)) throw new Errore('Uscita fissa non trovata.');
-  if (!periodiDelLibro(libro.anno).some((p) => p.chiave === chiave)) throw new Errore('Il mese non è nel libro.');
+  if (!periodiDi(libro).some((p) => p.chiave === chiave)) throw new Errore('Il mese non è nel libro.');
   const per = libro.periodi?.[chiave] ?? {};
   const f = { eseguita: false, ...(per.fisse?.[idFissa] ?? {}) };
   cambia(f);
@@ -138,4 +138,5 @@ export const haModificheManuali = (libro) => speseManuali(libro).length > 0 || m
   || eliminatiDelFile(libro).length > 0 || fisseModificate(libro).length > 0
   || entrateDelTelefono(libro).length > 0 || saldiReali(libro).length > 0 || valoriModificati(libro).length > 0
   || (libro?.trasferimenti ?? []).length > 0 || !!(libro?.conti && contoCointestato(libro))
-  || impostazioniCambiate(libro).length > 0 || !!libro?.impostazioni || (libro?.appunti ?? []).length > 0;
+  || impostazioniCambiate(libro).length > 0 || !!libro?.impostazioni || (libro?.appunti ?? []).length > 0
+  || (libro?.ultimoAnno ?? libro?.anno) > libro?.anno;

@@ -1,6 +1,6 @@
 // Entrate inserite a mano (SPEC §2.13): come scrivere una cella delle righe 6 e 8–12 del Cash Flow.
 // Nessuno schermo e nessun salvataggio qui: le funzioni restituiscono un libro nuovo e non toccano quello ricevuto.
-import { periodiDelLibro, meseDi, aggiungiMesi, nomeMese } from './calendario.js';
+import { periodiDi, meseDi, aggiungiMesi, nomeMese } from './calendario.js';
 import { UNITA } from './soldi.js';
 import { contiPersonali, contoPredefinito, dataValida, MANUALE } from './spesa.js';
 import { Errore } from './errori.js';
@@ -20,16 +20,16 @@ const LIMITE = 10_000_000 * UNITA; // 7 cifre intere, come il tastierino
 const CAMPI = ['data', 'mese', 'tipo', 'importo', 'conto', 'nota'];
 
 export const entrateManuali = (libro) => (libro?.entrate ?? []).filter((e) => e.origine === MANUALE);
-/** Entrate registrate sul telefono (§2.11): inserite a mano, oppure del file segnate arrivate. */
-export const entrateDelTelefono = (libro) => (libro?.entrate ?? []).filter((e) => e.origine === MANUALE || e.origine === 'cointestato' || e.modificata);
+/** Entrate registrate sul telefono (§2.11): inserite a mano, previste all'apertura dell'anno (§2.21), oppure del file segnate arrivate. */
+export const entrateDelTelefono = (libro) => (libro?.entrate ?? []).filter((e) => e.origine === MANUALE || e.origine === 'cointestato' || e.origine === 'prevista' || e.modificata);
 export const stessaEntrata = (a, b) => CAMPI.every((k) => (a?.[k] ?? (k === 'nota' ? '' : null)) === (b?.[k] ?? (k === 'nota' ? '' : null)));
 
-/** Mesi di entrate del libro ("AAAA-MM"): gennaio … dicembre dell'anno. */
-export const mesiEntrate = (libro) => periodiDelLibro(libro.anno).map((p) => p.meseEntrate);
+/** Mesi di entrate del libro ("AAAA-MM"): gennaio … dicembre di ogni anno aperto. */
+export const mesiEntrate = (libro) => periodiDi(libro).map((p) => p.meseEntrate);
 
 /** Date ammesse: dal primo mese delle entrate all'ultimo mese di spesa del libro (sempre un gennaio, quindi -31 è valido). */
 export function limitiDate(libro) {
-  const p = periodiDelLibro(libro.anno);
+  const p = periodiDi(libro);
   return { da: `${p[0].meseEntrate}-01`, a: `${p.at(-1).chiave}-31` };
 }
 
@@ -106,16 +106,22 @@ export function senzaEntrata(libro, id) {
  * si segnano con conto e giorno: entrano nel saldo atteso e nel ponte della quadratura.
  */
 export const entrateDaSegnare = (libro, oggi) => (libro?.entrate ?? [])
-  .filter((e) => e.origine === 'excel' && !e.conto && e.mese === meseDi(oggi));
+  .filter((e) => (e.origine === 'excel' || e.origine === 'prevista') && !e.conto && e.mese === meseDi(oggi));
 
-/** Segna arrivata un'entrata del file: conto e giorno d'arrivo (non nel futuro). L'importo resta quello del file. */
-export function conEntrataArrivata(libro, id, conto, data, oggi) {
+/**
+ * Segna arrivata un'entrata del file o prevista (§2.13, §2.21): conto e giorno d'arrivo (non nel futuro).
+ * L'importo del file resta quello; quello previsto si può correggere (`importo`, se dato).
+ */
+export function conEntrataArrivata(libro, id, conto, data, oggi, importo = null) {
   const e = libro.entrate.find((x) => x.id === id);
-  if (!e || e.origine !== 'excel') throw new Errore('Entrata del file non trovata.');
+  if (!e || (e.origine !== 'excel' && e.origine !== 'prevista')) throw new Errore('Entrata da segnare non trovata.');
   if (!contiPersonali(libro).some((k) => k.id === conto)) throw new Errore('Scegli un conto.');
   const { da } = limitiDate(libro);
   if (!dataValida(data) || data < da || data > oggi) throw new Errore('Scegli il giorno in cui è arrivata: oggi o prima.');
-  return { ...libro, entrate: libro.entrate.map((x) => (x.id === id ? { ...x, conto, data, modificata: oggi } : x)) };
+  const nuovoImporto = importo ?? e.importo;
+  if (nuovoImporto !== e.importo && e.origine !== 'prevista') throw new Errore('L\'importo di un\'entrata del file non si cambia dal telefono.');
+  if (!Number.isInteger(nuovoImporto) || nuovoImporto <= 0 || nuovoImporto >= LIMITE) throw new Errore('Scrivi un importo maggiore di zero.');
+  return { ...libro, entrate: libro.entrate.map((x) => (x.id === id ? { ...x, conto, data, importo: nuovoImporto, modificata: oggi } : x)) };
 }
 
 /** Le entrate a mano, la più recente per prima (per data, poi per inserimento). */

@@ -7,6 +7,7 @@ import { disponibileSenzaRete } from './aggiornamento.js';
 import { VERSIONE } from '../versione.js';
 import { IlLibro } from './impostazioni.js';
 import { EsportaExcel } from './esporta.js';
+import { RiquadroNuovoAnno } from './nuovoanno.js';
 
 /** Schede della barra in basso, nell'ordine in cui compaiono (SPEC §13). */
 export const SCHEDE = [
@@ -27,6 +28,8 @@ export const APPUNTI = { id: 'appunti', titolo: 'Appunti' };
 /** Modifica di un movimento o rimborso nuovo: si apre dalla schermata Movimenti (SPEC §2.12). */
 export const MOVIMENTO = { id: 'movimento', titolo: 'Modifica movimento' };
 export const IMPOSTAZIONI = { id: 'impostazioni', titolo: 'Impostazioni' };
+/** Apri il nuovo anno (SPEC §2.21): da Impostazioni o dall'avviso del Mese. */
+export const NUOVO_ANNO = { id: 'nuovo-anno', titolo: 'Anno nuovo' };
 
 export function InArrivo({ scheda }) {
   return html`
@@ -58,5 +61,5 @@ export function Impostazioni() {
 
 /** Impostazioni: prima i dati (import, backup), poi il libro (§2.17), aspetto e informazioni. */
 export function PaginaImpostazioni() {
-  return html`<${Dati} /><${EsportaExcel} /><${IlLibro} /><${Impostazioni} />`;
+  return html`<${Dati} /><${EsportaExcel} /><${RiquadroNuovoAnno} /><${IlLibro} /><${Impostazioni} />`;
 }

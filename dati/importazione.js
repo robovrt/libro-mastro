@@ -153,15 +153,25 @@ export function appuntiPersi(attuale, nuovo) {
   return { numero: (attuale?.appunti ?? []).filter((a) => nuovi.get(a.id) !== a.testo).length };
 }
 
+/** Anni aperti sul telefono (§2.20) che i dati nuovi non hanno: dopo l'ultimo anno dei dati nuovi. */
+export function anniPersi(attuale, nuovo) {
+  if (!attuale?.anno) return { numero: 0, anni: [] };
+  const ultimo = (l) => l?.ultimoAnno ?? l?.anno ?? 0;
+  const primo = Math.max(ultimo(nuovo) + 1, attuale.anno);
+  const anni = Array.from({ length: Math.max(0, ultimo(attuale) - primo + 1) }, (_, i) => primo + i);
+  return { numero: anni.length, anni };
+}
+
 /** Tutto quello che sostituendo i dati andrebbe perso (§2.11): spese manuali, modifiche a movimenti e fisse, entrate e saldi reali. */
 export function perditeSostituzione(attuale, nuovo) {
   const spese = spesePerse(attuale, nuovo), movimenti = movimentiPersi(attuale, nuovo), fisse = modifichePerse(attuale, nuovo);
   const entrate = entratePerse(attuale, nuovo), saldi = saldiPersi(attuale, nuovo), valori = valoriPersi(attuale, nuovo);
   const trasferimenti = trasferimentiPersi(attuale, nuovo), impostazioni = impostazioniPerse(attuale, nuovo), appunti = appuntiPersi(attuale, nuovo);
+  const anni = anniPersi(attuale, nuovo);
   return {
     numero: spese.numero + movimenti.numero + fisse.numero + entrate.numero + saldi.numero + valori.numero + trasferimenti.numero
-      + impostazioni.numero + appunti.numero,
-    spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti,
+      + impostazioni.numero + appunti.numero + anni.numero,
+    spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni,
   };
 }
 
@@ -174,8 +184,11 @@ const numero = (x) => x?.numero ?? 0;
  * "2 spese inserite a mano (dal 3/5/2030 al 17/5/2030), 1 modifica ai movimenti e 1 modifica alle uscite fisse"
  * (solo le parti che ci sono).
  */
-export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti }) {
+const anniTesto = (anni) => (anni.numero === 1 ? `l'anno ${anni.anni[0]} aperto nell'app` : `gli anni ${elenca(anni.anni.map(String))} aperti nell'app`);
+
+export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni }) {
   return elenca([
+    numero(anni) && anniTesto(anni),
     numero(spese) && descriviPerse(spese),
     numero(movimenti) && modifiche(movimenti.numero, 'ai movimenti'),
     numero(fisse) && modifiche(fisse.numero, 'alle uscite fisse'),
@@ -190,9 +203,10 @@ export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi, valor
 }
 
 /** Testo della spunta di conferma: "cancella le 2 spese inserite a mano, la modifica ai movimenti e …". */
-export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti }) {
+export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni }) {
   const parte = (n, uno, molti) => (n === 1 ? uno : `le ${n} ${molti}`);
   return `cancella ${elenca([
+    numero(anni) && anniTesto(anni),
     numero(spese) && parte(spese.numero, 'la spesa inserita a mano', 'spese inserite a mano'),
     numero(movimenti) && parte(movimenti.numero, 'la modifica ai movimenti', 'modifiche ai movimenti'),
     numero(fisse) && parte(fisse.numero, 'la modifica alle uscite fisse', 'modifiche alle uscite fisse'),

@@ -1,7 +1,7 @@
 // Nuova spesa (SPEC §2.9): tastierino, controlli e movimento da salvare. Nessuno schermo e nessun salvataggio qui:
 // le funzioni restituiscono un libro nuovo e non toccano quello ricevuto. I numeri li ricalcola il motore (cashflow.js).
 import { calcolaLibro } from './cashflow.js';
-import { periodiDelLibro, meseDi, giorniDelMese, nomeMese } from './calendario.js';
+import { periodiDi, meseDi, giorniDelMese, nomeMese } from './calendario.js';
 import { UNITA } from './soldi.js';
 import { Errore } from './errori.js';
 
@@ -64,7 +64,7 @@ export function contoPredefinito(libro) {
 
 /** Primo e ultimo mese di spesa del libro ("AAAA-MM"). */
 export function mesiDiSpesa(libro) {
-  const p = periodiDelLibro(libro.anno);
+  const p = periodiDi(libro);
   return { da: p[0].chiave, a: p.at(-1).chiave };
 }
 

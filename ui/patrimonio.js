@@ -14,7 +14,7 @@ import { nomeMese } from '../engine/calendario.js';
 import { meseIniziale } from '../engine/mese.js';
 import { riepilogoPatrimonio, conValore, CAMPI, campo } from '../engine/patrimonio.js';
 import { saldoCointestato, ultimiTrasferimenti, senzaCointestato, ID_COINTESTATO } from '../engine/cointestato.js';
-import { formattaEuro as euro } from '../engine/soldi.js';
+import { formattaEuro as euro, importoDaCampo, campoDaImporto } from '../engine/soldi.js';
 import { PrimoBackup, TASTI, dataIt, euroConSegno } from './spesa.js';
 import { Errore, testoErrore, GENERICO } from '../engine/errori.js';
 
@@ -170,7 +170,10 @@ function SenzaConto({ libro, fisse, occupato, onAssegna }) {
     </section>`;
 }
 
-/** Entrate del file non ancora arrivate quando è stato fatto l'import: si segnano arrivate con conto e giorno (§2.13). */
+/**
+ * Entrate del file non ancora arrivate quando è stato fatto l'import, e stipendi previsti all'apertura dell'anno:
+ * si segnano arrivate con conto e giorno; quelle previste anche con l'importo vero (§2.13, §2.21).
+ */
 function DaSegnare({ libro, oggi, occupato, onArrivata }) {
   const [scelte, setScelte] = useState({});
   const elenco = entrateDaSegnare(libro, oggi);
@@ -178,21 +181,25 @@ function DaSegnare({ libro, oggi, occupato, onArrivata }) {
   const conti = contiPersonali(libro);
   return html`
     <section class="card">
-      <p class="lbl">Entrate del file da segnare arrivate</p>
+      <p class="lbl">Entrate da segnare arrivate</p>
       <p class="sec">Quando arrivano sul conto, segnale: entrano nel saldo atteso e nella quadratura di oggi.</p>
       ${elenco.map((e) => {
-        const s = { conto: contoPredefinito(libro), data: oggi, ...scelte[e.id] };
+        const prevista = e.origine === 'prevista';
+        const s = { conto: (prevista && e.contoPrevisto) || contoPredefinito(libro), data: oggi, importo: campoDaImporto(e.importo), ...scelte[e.id] };
         const cambia = (x) => setScelte({ ...scelte, [e.id]: { ...s, ...x } });
+        const importo = prevista ? importoDaCampo(s.importo) : e.importo;
+        const valido = Number.isInteger(importo) && importo > 0;
         return html`
         <div class="fissa-conto">
-          <div class="riga"><span class="nome">${nomeTipo(e.tipo)} · entrate di ${minuscolo(e.mese)}</span><span class="tnum pos">+${euro(e.importo)}</span></div>
+          <div class="riga"><span class="nome">${prevista ? `${nomeTipo(e.tipo)} previsto · ${minuscolo(e.mese)}` : `${nomeTipo(e.tipo)} · entrate di ${minuscolo(e.mese)}`}</span><span class="tnum pos">+${euro(e.importo)}</span></div>
+          ${prevista && html`<label class="campo-etichetta">Importo arrivato (€)<input class="campo" type="text" inputmode="decimal" value=${s.importo} onInput=${(ev) => cambia({ importo: ev.currentTarget.value })} /></label>`}
           <div class="tasti">
             <select class="campo" aria-label=${`Conto di ${nomeTipo(e.tipo)}`} value=${s.conto} onChange=${(ev) => cambia({ conto: ev.currentTarget.value })}>
               ${conti.map((c) => html`<option value=${c.id}>${c.nome}</option>`)}
             </select>
             <input class="campo" type="date" aria-label="Giorno di arrivo" value=${s.data} max=${oggi} onInput=${(ev) => cambia({ data: ev.currentTarget.value })} />
           </div>
-          <button type="button" class="tasto" disabled=${occupato} onClick=${() => onArrivata(e, s)}>Arrivata</button>
+          <button type="button" class="tasto" disabled=${occupato || !valido} onClick=${() => onArrivata(e, { ...s, importo })}>${prevista ? 'Arrivato' : 'Arrivata'}</button>
         </div>`;
       })}
     </section>`;
@@ -255,7 +262,7 @@ function Investimenti({ r, occupato, onModifica }) {
       <div class="riga"><span>Δ BTC</span><span class=${`tnum ${r.patrimonio.deltaBtc < 0 ? 'neg' : 'pos'}`}>${delta(r.patrimonio.deltaBtc)} · ${perc(r.patrimonio.deltaBtcPerc)}</span></div>
     </section>
     <section class="card">
-      <p class="lbl">Anno</p>
+      <p class="lbl">Anno ${r.anno.numero}</p>
       <div class="riga"><span>Σ investito nell'anno</span><span class="tnum">${euro(r.anno.totaleInvestimenti)}</span></div>
       <div class="riga"><span>Δ core nell'anno</span><span class="tnum">${delta(r.anno.deltaCore)} · ${perc(r.anno.deltaCorePerc)}</span></div>
       <div class="riga"><span>Δ BTC nell'anno</span><span class="tnum">${delta(r.anno.deltaBtc)} · ${perc(r.anno.deltaBtcPerc)}</span></div>
@@ -399,8 +406,8 @@ export function Patrimonio({ arg }) {
     controlla: stessi((l) => l.periodi?.[f.chiave]?.fisse?.[f.voce]),
   });
 
-  const arrivata = (e, { conto, data }) => chiedi({
-    trasforma: (l) => conEntrataArrivata(l, e.id, conto, data, oggi),
+  const arrivata = (e, { conto, data, importo }) => chiedi({
+    trasforma: (l) => conEntrataArrivata(l, e.id, conto, data, oggi, importo),
     controlla: stessi((l) => l.entrate.find((x) => x.id === e.id)),
   });
 

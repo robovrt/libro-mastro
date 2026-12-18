@@ -327,3 +327,15 @@ select.campo:disabled { opacity: .55; }
 .testo-lungo { min-height: 96px; resize: vertical; font: inherit; font-size: 16px; }
 .appunto { white-space: pre-wrap; overflow-wrap: anywhere; }
 .appunto-breve { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--testo-2); }
+
+/* ---------- Apri il nuovo anno (SPEC §2.21) ---------- */
+.mesi-importi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mesi-importi .campo { padding: 0 10px; text-align: right; }
+.tutti-i-mesi { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.tutti-i-mesi .tasto { min-height: 48px; padding: 0 14px; }
+.fissa-anno { border-top: 1px solid var(--card-bordo); }
+.fissa-anno-testa { width: 100%; background: none; border: 0; padding: 12px 0; text-align: left; cursor: pointer; }
+.fissa-anno-testa .tnum { flex: none; white-space: nowrap; }
+.fissa-anno-corpo { display: grid; gap: 10px; padding: 0 0 14px; }
+.interruttore { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
+.interruttore input { width: 22px; height: 22px; accent-color: var(--accento); }

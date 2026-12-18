@@ -1,6 +1,6 @@
 // Conto cointestato e trasferimenti (SPEC §7, §2.16). Nessuno schermo e nessun salvataggio qui:
 // le funzioni restituiscono un libro nuovo e non toccano quello ricevuto.
-import { periodiDelLibro, meseDi, aggiungiMesi } from './calendario.js';
+import { periodiDi, meseDi, aggiungiMesi } from './calendario.js';
 import { somma, UNITA } from './soldi.js';
 import { quotaMia } from './cashflow.js';
 import { contiPersonali, contoCointestato, dataValida, MANUALE } from './spesa.js';
@@ -14,7 +14,7 @@ const dataIt = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}/
 
 /** Date ammesse per un trasferimento: dal primo mese delle entrate all'ultimo mese di spesa del libro. */
 function limiti(libro) {
-  const p = periodiDelLibro(libro.anno);
+  const p = periodiDi(libro);
   return { da: `${p[0].meseEntrate}-01`, a: `${p.at(-1).chiave}-31` };
 }
 
@@ -32,7 +32,7 @@ export function conCointestato(libro, { nome, saldoTotale, mia, quota, voceGiroc
   if (!Number.isInteger(mia) || mia < 0 || (Number.isInteger(saldoTotale) && mia > saldoTotale)) errori.push('La tua parte va da zero al saldo totale.');
   if (typeof quota !== 'number' || !(quota > 0 && quota <= 1)) errori.push('Scegli la tua quota predefinita.');
   if (voceGiroconto != null && !libro.vociVariabili.some((v) => v.id === voceGiroconto)) errori.push('Voce del giroconto non trovata.');
-  const periodo = periodiDelLibro(libro.anno).find((p) => p.chiave === meseDi(oggi));
+  const periodo = periodiDi(libro).find((p) => p.chiave === meseDi(oggi));
   if (!periodo) errori.push('Il mese di oggi non è nel libro: il cointestato si attiva in un mese del libro.');
   if (errori.length) throw new Errore(errori.join(' '));
   const ordine = Math.max(-1, ...libro.conti.map((k) => k.ordine ?? 0)) + 1;

@@ -1,6 +1,6 @@
 // Impostazioni (SPEC §2.17): voci delle spese, uscite fisse e buste, categorie, nomi dei conti, conto predefinito
 // delle entrate. Nessuno schermo e nessun salvataggio qui: le funzioni restituiscono un libro nuovo.
-import { periodiDelLibro, meseDi } from './calendario.js';
+import { periodiDi, meseDi } from './calendario.js';
 import { UNITA } from './soldi.js';
 import { contiPersonali, contoCointestato, MANUALE } from './spesa.js';
 import { TIPI } from './entrate.js';
@@ -77,7 +77,7 @@ export function conVoceFissa(libro, id, campi, oggi, { applicaDaOggi = false } =
   }
   if (!applicaDaOggi || !bustaDi) return nuovo;
   const periodi = { ...nuovo.periodi };
-  for (const p of periodiDelLibro(nuovo.anno)) {
+  for (const p of periodiDi(nuovo)) {
     if (p.chiave < meseDi(oggi)) continue;
     const per = periodi[p.chiave] ?? {};
     const f = per.fisse?.[idFissa];
