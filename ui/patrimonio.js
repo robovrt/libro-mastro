@@ -21,6 +21,7 @@ import { Errore, testoErrore, GENERICO } from '../engine/errori.js';
 const minuscolo = (ym) => nomeMese(ym).toLowerCase();
 const conSegno = (m) => (m > 0 ? `+${euro(m)}` : euroConSegno(m));
 const daDove = (c) => (c.partenza.tipo === 'reale' ? `dal saldo reale del ${dataIt(c.partenza.data)}`
+  : c.nuovo ? `conto aggiunto il ${dataIt(c.partenza.data)}`
   : c.partenza.data ? `dal file, import del ${dataIt(c.partenza.data)}` : 'dal file');
 
 function Quadratura({ q }) {

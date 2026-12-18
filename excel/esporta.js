@@ -188,15 +188,39 @@ export function leggiFoglioApp(wb) {
 }
 
 /**
+ * Cosa non entra nel modello (§2.23). `blocchi`: voci, fisse o conti oltre le righe del modello (i totali dei fogli non
+ * tornerebbero: l'export si ferma). `avvisi`: categorie oltre le 19 del menu di Tabelle (l'export continua).
+ * `categorie`: i nomi da scrivere nel menu, prima quelli usati dalle voci.
+ */
+export function problemiExcel(libro) {
+  const blocchi = [], avvisi = [];
+  const righeVoci = SV.ultimaVoce - SV.primaVoce + 1, righeFisse = CF.ultimaFissa - CF.primaFissa + 1;
+  const righeConti = CF.ultimoSaldo + 1 - CF.primoSaldo + 1;
+  const oltre = (xs, righe) => xs.some((x) => (x.ordine ?? 0) >= righe);
+  if (oltre(libro.vociVariabili, righeVoci)) blocchi.push(`Le voci delle spese sono ${libro.vociVariabili.length} e il file Excel ha ${righeVoci} righe.`);
+  if (oltre(libro.vociFisse, righeFisse)) blocchi.push(`Le uscite fisse sono ${libro.vociFisse.length} e il file Excel ha ${righeFisse} righe.`);
+  if (oltre(libro.conti, righeConti)) blocchi.push(`I conti sono ${libro.conti.length} e il file Excel ha ${righeConti} righe per i saldi.`);
+  const tutte = (libro.categorie ?? []).map((c) => c.nome);
+  const usate = new Set([...libro.vociVariabili, ...libro.vociFisse].map((v) => v.categoria).filter(Boolean));
+  // Se entrano tutte, l'ordine resta quello del file; se no, prima quelle usate dalle voci.
+  const categorie = tutte.length <= MAX_CATEGORIE ? tutte
+    : [...tutte.filter((c) => usate.has(c)), ...tutte.filter((c) => !usate.has(c))].slice(0, MAX_CATEGORIE);
+  const fuori = tutte.length - categorie.length;
+  if (fuori > 0) avvisi.push(`${fuori === 1 ? '1 categoria non entra' : `${fuori} categorie non entrano`} nel menu del foglio Tabelle (ha posto per ${MAX_CATEGORIE}): ${fuori === 1 ? 'resta scritta' : 'restano scritte'} sulle voci, nessun numero cambia.`);
+  return { blocchi, avvisi, categorie };
+}
+
+/**
  * Crea il file Excel aggiornato.
  * @param {object} libro dati del telefono
  * @param {Uint8Array} modello byte del file importato
  * @param {{ oggi: string }} opzioni
- * @returns {Promise<{ bytes: Uint8Array, nome: string }>}
+ * @returns {Promise<{ bytes: Uint8Array, nome: string, avvisi: string[] }>}
  */
 export async function esportaExcel(libro, modello, { oggi }) {
   if (!modello?.length) throw new Errore('Per l\'export serve il file Excel importato: importalo di nuovo da Impostazioni → Dati.');
-  if ((libro.categorie ?? []).length > MAX_CATEGORIE) throw new Errore(`Il file Excel ha posto per ${MAX_CATEGORIE} categorie: eliminane qualcuna in Impostazioni.`);
+  const problemi = problemiExcel(libro);
+  if (problemi.blocchi.length) throw new Errore(`${problemi.blocchi.join(' ')} L'export in Excel non è possibile: i totali dei fogli non tornerebbero. Il backup contiene tutto.`);
   const z = cartella(modello);
   const percorsi = fogli(z);
   for (const nome of [CASH_FLOW, SPESE_VARIABILI]) if (!percorsi.has(nome)) throw new Errore(`Il modello non contiene il foglio "${nome}".`);
@@ -213,8 +237,8 @@ export async function esportaExcel(libro, modello, { oggi }) {
   if (percorsi.has(TABELLE)) {
     const cat = new Map();
     for (let r = 2; r <= 1 + MAX_CATEGORIE; r++) {
-      const c = (libro.categorie ?? [])[r - 2];
-      cat.set(`A${r}`, c ? { s: c.nome } : { vuota: true });
+      const c = problemi.categorie[r - 2];
+      cat.set(`A${r}`, c ? { s: c } : { vuota: true });
     }
     z.scrivi(percorsi.get(TABELLE), modificaFoglio(z.leggi(percorsi.get(TABELLE)), cat));
   }
@@ -229,7 +253,7 @@ export async function esportaExcel(libro, modello, { oggi }) {
   const griglia = importaLibro(XLSX.read(intermedio, { type: 'array', cellFormula: true, cellDates: true, cellNF: false })).libro;
   const z2 = cartella(intermedio);
   aggiungiFoglioApp(z2, JSON.stringify(libro), await improntaLibro(griglia));
-  return { bytes: z2.zip(), nome: `Libro Mastro - esportato ${oggi}.xlsx` };
+  return { bytes: z2.zip(), nome: `Libro Mastro - esportato ${oggi}.xlsx`, avvisi: problemi.avvisi };
 }
 
 export { periodiDelLibro };

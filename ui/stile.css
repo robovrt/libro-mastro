@@ -344,3 +344,4 @@ select.campo:disabled { opacity: .55; }
 .riga.copia { align-items: center; padding: 6px 0; border-top: 1px solid var(--card-bordo); }
 .riga.copia > span { min-width: 0; overflow-wrap: anywhere; }
 .riga.copia .tasto-piccolo { flex: 0 1 auto; max-width: 50%; white-space: normal; overflow-wrap: anywhere; }
+.elimina-conto { justify-self: start; color: var(--neg); border-color: var(--neg); margin-bottom: 6px; }

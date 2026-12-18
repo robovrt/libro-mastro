@@ -12,13 +12,14 @@ export function EsportaExcel() {
   const [pronto, setPronto] = useState(null);      // { nome, bytes, file }
   const [stato, setStato] = useState('prepara');   // prepara | pronto | senzaModello | errore
   const [msg, setMsg] = useState(null);
+  const [avvisi, setAvvisi] = useState([]);
   useEffect(() => {
     let vivo = true;
     leggiDati().then(async ({ libro, modello }) => {
       if (!libro) { if (vivo) setStato('vuoto'); return; }
       if (!modello?.bytes) { if (vivo) setStato('senzaModello'); return; }
-      const { bytes, nome } = await esportaExcel(libro, modello.bytes, { oggi: oggiLocale() });
-      if (vivo) { setPronto({ nome, bytes, file: new File([bytes], nome, { type: TIPO }) }); setStato('pronto'); }
+      const { bytes, nome, avvisi: a } = await esportaExcel(libro, modello.bytes, { oggi: oggiLocale() });
+      if (vivo) { setAvvisi(a ?? []); setPronto({ nome, bytes, file: new File([bytes], nome, { type: TIPO }) }); setStato('pronto'); }
     }).catch((e) => { if (vivo) { setStato('errore'); setMsg({ testo: testoErrore(e) ?? GENERICO, tipo: 'errore' }); } });
     return () => { vivo = false; };
   }, []);
@@ -46,6 +47,7 @@ export function EsportaExcel() {
       <p class="lbl">Esporta in Excel</p>
       <p class="sec">Il tuo file Excel aggiornato con i dati del telefono: stessi fogli, colori, spunte e formule. I saldi in colonna C sono quelli attesi a oggi. Reimportandolo non si perde nulla, purché non lo cambi in Excel.</p>
       ${stato === 'senzaModello' && html`<p class="avviso-attenzione">Per l'export serve il file Excel importato: importalo di nuovo qui sopra.</p>`}
+      ${avvisi.map((a) => html`<p class="avviso-attenzione">${a}</p>`)}
       ${msg && html`<p class=${msg.tipo === 'ok' ? 'avviso-ok' : msg.tipo === 'attenzione' ? 'avviso-attenzione' : 'avviso-errore'} role="status">${msg.testo}</p>`}
       ${stato !== 'senzaModello' && html`
         <div class="tasti">

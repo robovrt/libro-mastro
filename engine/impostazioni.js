@@ -6,8 +6,12 @@ import { contiPersonali, contoCointestato, MANUALE } from './spesa.js';
 import { TIPI } from './entrate.js';
 import { Errore } from './errori.js';
 
-export const MAX_VOCI = 90;   // righe 4–93 di "Spese variabili"
-export const MAX_FISSE = 39;  // righe 23–61 del Cash Flow
+// Limiti dell'app (§2.23). Il modello Excel ha meno righe: conta solo per l'export (§2.18).
+export const MAX_VOCI = 200;
+export const MAX_FISSE = 100;
+export const MAX_CATEGORIE = 50;
+export const MAX_CONTI = 20;
+export const RIGHE_EXCEL = { voci: 90, fisse: 39, conti: 10, categorie: 19 };   // righe 4–93, 23–61, 101–110, Tabelle A2:A20
 const LIMITE = 10_000_000 * UNITA;
 const TIPI_VOCE = ['spesa', 'investimento'];
 const perOrdine = (a, b) => (a.ordine ?? 0) - (b.ordine ?? 0);
@@ -24,10 +28,10 @@ function controllaComune(libro, elenco, id, { nome, categoria, tipo }) {
   return errori;
 }
 
-/** Voce delle spese variabili: nuova (id null) o modificata. Le nuove vanno in fondo, entro le 90 righe del modello. */
+/** Voce delle spese variabili: nuova (id null) o modificata. Le nuove vanno in fondo, entro il limite dell'app (§2.23). */
 export function conVoceVariabile(libro, id, campi, oggi) {
   const errori = controllaComune(libro, libro.vociVariabili, id, campi);
-  if (!id && libro.vociVariabili.length >= MAX_VOCI) errori.push(`Il file Excel ha ${MAX_VOCI} righe di voci: sono tutte usate.`);
+  if (!id && libro.vociVariabili.length >= MAX_VOCI) errori.push(`L'app ha posto per ${MAX_VOCI} voci: sono tutte usate.`);
   if (errori.length) throw new Errore(errori.join(' '));
   const valori = { nome: pulisci(campi.nome), categoria: campi.categoria || '', tipo: campi.tipo, nota: pulisci(campi.nota) };
   if (!id) {
@@ -56,7 +60,7 @@ export function senzaVoceVariabile(libro, id) {
  */
 export function conVoceFissa(libro, id, campi, oggi, { applicaDaOggi = false } = {}) {
   const errori = controllaComune(libro, libro.vociFisse, id, campi);
-  if (!id && libro.vociFisse.length >= MAX_FISSE) errori.push(`Il file Excel ha ${MAX_FISSE} righe di uscite fisse: sono tutte usate.`);
+  if (!id && libro.vociFisse.length >= MAX_FISSE) errori.push(`L'app ha posto per ${MAX_FISSE} uscite fisse: sono tutte usate.`);
   const bustaDi = campi.bustaDi || null;
   if (bustaDi && !libro.vociVariabili.some((v) => v.id === bustaDi)) errori.push('Voce della busta non trovata.');
   if (bustaDi && libro.vociFisse.some((f) => f.id !== id && f.bustaDi === bustaDi)) errori.push('Quella voce ha già una busta.');
@@ -110,6 +114,7 @@ export function conCategoria(libro, id, nome, oggi) {
   const cat = libro.categorie ?? [];
   if (!n) throw new Errore('Scrivi il nome della categoria.');
   if (cat.some((c) => c.id !== id && stesso(c.nome, n))) throw new Errore('Esiste già una categoria con questo nome.');
+  if (!id && cat.length >= MAX_CATEGORIE) throw new Errore(`L'app ha posto per ${MAX_CATEGORIE} categorie: sono tutte usate.`);
   if (!id) return { ...libro, categorie: [...cat, { id: `c-${uuid()}`, nome: n, origine: MANUALE }] };
   const vecchia = cat.find((c) => c.id === id);
   if (!vecchia) throw new Errore('Categoria non trovata.');
@@ -139,6 +144,46 @@ export function conNomeConto(libro, id, nome, oggi) {
   return { ...libro, conti: libro.conti.map((x) => (x.id === id ? { ...x, nome: n, modificata: oggi } : x)) };
 }
 
+/**
+ * Conto nuovo (§2.23): personale, con il saldo di oggi (anche negativo) come partenza del saldo atteso.
+ * @param {{ nome: string, saldo: number }} campi saldo in millesimi
+ */
+export function conContoNuovo(libro, { nome, saldo }, oggi) {
+  const n = pulisci(nome);
+  const errori = [];
+  if (!n) errori.push('Scrivi il nome del conto.');
+  else if (libro.conti.some((x) => stesso(x.nome, n))) errori.push('Esiste già un conto con questo nome.');
+  if (!Number.isInteger(saldo) || Math.abs(saldo) >= LIMITE) errori.push('Scrivi il saldo di oggi.');
+  if (libro.conti.length >= MAX_CONTI) errori.push(`L'app ha posto per ${MAX_CONTI} conti.`);
+  if (errori.length) throw new Errore(errori.join(' '));
+  const ordine = Math.max(-1, ...libro.conti.map((k) => k.ordine ?? 0)) + 1;
+  const conto = {
+    id: `k-${uuid()}`, nome: n, tipo: 'personale', ordine, saldoApertura: saldo, dataApertura: oggi,
+    rilevazioni: [], espressione: null, origine: MANUALE, modificata: oggi,
+  };
+  return { ...libro, conti: [...libro.conti, conto] };
+}
+
+/** Dove è usato un conto: spese, entrate (anche previste), fisse pagate, trasferimenti, saldi reali, conto fisso delle entrate. */
+export function contoUsato(libro, id) {
+  const k = libro.conti.find((x) => x.id === id);
+  return (libro.movimenti ?? []).some((m) => m.conto === id)
+    || (libro.entrate ?? []).some((e) => e.conto === id || e.contoPrevisto === id)
+    || Object.values(libro.periodi ?? {}).some((p) => Object.values(p?.fisse ?? {}).some((f) => f?.conto === id))
+    || (libro.trasferimenti ?? []).some((t) => t.da === id || t.a === id)
+    || (k?.rilevazioni ?? []).length > 0
+    || Object.values(libro.impostazioni?.contoEntrata ?? {}).includes(id);
+}
+
+/** Elimina un conto aggiunto sul telefono e mai usato; i conti del file non si eliminano (si rinominano). */
+export function senzaConto(libro, id) {
+  const k = libro.conti.find((x) => x.id === id);
+  if (!k) throw new Errore('Conto non trovato.');
+  if (k.origine !== MANUALE) throw new Errore('I conti del file non si eliminano: puoi rinominarli.');
+  if (contoUsato(libro, id)) throw new Errore('Il conto è già usato (spese, entrate, fisse, trasferimenti o saldi reali): non si può eliminare.');
+  return { ...libro, conti: libro.conti.filter((x) => x.id !== id) };
+}
+
 /** Conto predefinito per un tipo di entrata (es. lo stipendio arriva sempre sullo stesso conto); null lo toglie. */
 export function conContoEntrata(libro, tipo, idConto) {
   if (!TIPI.some((t) => t.id === tipo)) throw new Errore('Tipo di entrata non trovato.');
@@ -155,5 +200,5 @@ export const fisseOrdinate = (libro) => [...libro.vociFisse].sort(perOrdine);
 export function impostazioniCambiate(libro) {
   const segnate = (xs) => (xs ?? []).filter((x) => x.modificata || x.origine === MANUALE);
   return [...segnate(libro?.vociVariabili), ...segnate(libro?.vociFisse), ...segnate(libro?.categorie),
-    ...(libro?.conti ?? []).filter((k) => k.modificata)];
+    ...(libro?.conti ?? []).filter((k) => k.modificata || k.origine === MANUALE)];
 }

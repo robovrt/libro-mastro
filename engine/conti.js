@@ -67,7 +67,7 @@ export function saldiConti(libro, oggi, ris = calcolaLibro(libro)) {
     const p = partenza(libro, k);
     const tutte = registrazioni(libro, ris, k.id).filter((x) => dopo(p, x.data));
     const voci = tutte.filter((x) => x.data <= oggi);
-    return { id: k.id, nome: k.nome, partenza: p, voci, atteso: p.saldo + somma(voci.map((x) => x.effetto)), future: tutte.length - voci.length };
+    return { id: k.id, nome: k.nome, nuovo: k.origine === 'manuale', partenza: p, voci, atteso: p.saldo + somma(voci.map((x) => x.effetto)), future: tutte.length - voci.length };
   });
 }
 

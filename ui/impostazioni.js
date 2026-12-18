@@ -5,12 +5,12 @@ import { leggiDati, aggiornaLibro, proteggiDati } from '../dati/archivio.js';
 import { oggiLocale } from '../dati/importazione.js';
 import {
   conVoceVariabile, senzaVoceVariabile, conVoceFissa, senzaVoceFissa, conCategoria, senzaCategoria, conNomeConto,
-  conContoEntrata, vociOrdinate, fisseOrdinate, MAX_VOCI, MAX_FISSE,
+  conContoEntrata, vociOrdinate, fisseOrdinate, MAX_VOCI, MAX_FISSE, MAX_CATEGORIE, RIGHE_EXCEL, conContoNuovo, senzaConto, contoUsato,
 } from '../engine/impostazioni.js';
 import { TIPI } from '../engine/entrate.js';
 import { contiPersonali, contoCointestato } from '../engine/spesa.js';
 import { haModificheManuali } from '../engine/buste.js';
-import { daEuro, formattaEuro, inEuro } from '../engine/soldi.js';
+import { daEuro, formattaEuro, inEuro, importoDaCampo } from '../engine/soldi.js';
 import { PrimoBackup } from './spesa.js';
 import { Errore, testoErrore } from '../engine/errori.js';
 
@@ -97,7 +97,8 @@ function Categorie({ libro, occupato, onSalva, onElimina }) {
   const [nomi, setNomi] = useState({});
   const [nuova, setNuova] = useState('');
   return html`<section class="card">
-      <p class="lbl">Categorie</p>
+      <p class="lbl">Categorie · ${(libro.categorie ?? []).length}</p>
+      <p class="sec">Fino a ${MAX_CATEGORIE}; il menu del file Excel ne ha ${RIGHE_EXCEL.categorie}: oltre, l'export le scrive comunque sulle voci.</p>
       ${(libro.categorie ?? []).map((c) => html`<div class="tasti">
         <input class="campo" type="text" maxlength="40" aria-label=${`Nome di ${c.nome}`} value=${nomi[c.id] ?? c.nome} onInput=${(ev) => setNomi({ ...nomi, [c.id]: ev.currentTarget.value })} />
         <div class="tasti">
@@ -112,7 +113,28 @@ function Categorie({ libro, occupato, onSalva, onElimina }) {
     </section>`;
 }
 
-function Conti({ libro, occupato, onNome, onEntrata }) {
+/** Saldo scritto nel campo, anche negativo (carte): millesimi, null se vuoto, NaN se non valido. */
+const saldoDaCampo = (t) => {
+  const s = String(t ?? '').trim();
+  const meno = s.startsWith('-') || s.startsWith('−');
+  const v = importoDaCampo(meno ? s.slice(1) : s);
+  return v == null || Number.isNaN(v) ? v : (meno ? -v : v);
+};
+
+function ContoNuovo({ occupato, onSalva }) {
+  const [nome, setNome] = useState('');
+  const [saldo, setSaldo] = useState('');
+  const v = saldoDaCampo(saldo);
+  return html`<section class="card">
+    <p class="lbl">Conto nuovo</p>
+    <p class="sec">Il saldo atteso parte dal saldo di oggi. Per una carta di credito scrivi il debito con il meno davanti.</p>
+    <${Campo} etichetta="Nome"><input class="campo" type="text" maxlength="40" placeholder="es. Conto deposito" value=${nome} onInput=${(ev) => setNome(ev.currentTarget.value)} /><//>
+    <${Campo} etichetta="Saldo di oggi (€)"><input class="campo" type="text" inputmode="decimal" placeholder="es. 250,00" value=${saldo} onInput=${(ev) => setSaldo(ev.currentTarget.value)} /><//>
+    <button type="button" class="tasto" disabled=${occupato || !nome.trim() || !Number.isInteger(v)} onClick=${() => { onSalva({ nome, saldo: v }); }}>Aggiungi il conto</button>
+  </section>`;
+}
+
+function Conti({ libro, occupato, onNome, onEntrata, onNuovo, onElimina }) {
   const [nomi, setNomi] = useState({});
   const conti = [...contiPersonali(libro), ...(contoCointestato(libro) ? [contoCointestato(libro)] : [])];
   const fissi = libro.impostazioni?.contoEntrata ?? {};
@@ -120,9 +142,11 @@ function Conti({ libro, occupato, onNome, onEntrata }) {
       <p class="lbl">Nomi dei conti</p>
       ${conti.map((k) => html`<div class="tasti">
         <input class="campo" type="text" maxlength="40" aria-label=${`Nome di ${k.nome}`} value=${nomi[k.id] ?? k.nome} onInput=${(ev) => setNomi({ ...nomi, [k.id]: ev.currentTarget.value })} />
-        <button type="button" class="tasto" disabled=${occupato || (nomi[k.id] ?? k.nome) === k.nome} onClick=${() => onNome(k.id, nomi[k.id])}>Salva</button></div>`)}
-      <p class="sec">Il file Excel ha 9 righe di conti più una per il cointestato: per ora non si aggiungono conti nuovi.</p>
+        <button type="button" class="tasto" disabled=${occupato || (nomi[k.id] ?? k.nome) === k.nome} onClick=${() => onNome(k.id, nomi[k.id])}>Salva</button></div>
+        ${k.origine === 'manuale' && !contoUsato(libro, k.id) && html`<button type="button" class="tasto-piccolo elimina-conto" disabled=${occupato} onClick=${() => onElimina(k)}>Elimina ${k.nome}</button>`}`)}
+      <p class="sec">${libro.conti.length} conti · il file Excel ha ${RIGHE_EXCEL.conti} righe per i saldi: oltre, l'export in Excel si ferma (il backup contiene tutto).</p>
     </section>
+    <${ContoNuovo} key=${libro.conti.length} occupato=${occupato} onSalva=${onNuovo} />
     <section class="card">
       <p class="lbl">Conto fisso per le entrate</p>
       <p class="sec">Se un'entrata arriva sempre sullo stesso conto (es. lo stipendio), sceglilo: il modulo Entrata lo propone sempre.</p>
@@ -181,7 +205,8 @@ export function ImpostazioniLibro({ arg }) {
   }
   if (sezione === 'voci') {
     return html`<main class="schermata">${messaggi}<section class="card">
-      <div class="riga"><p class="lbl">Voci delle spese · ${libro.vociVariabili.length} di ${MAX_VOCI}</p><a class="tasto-piccolo tasto-link aggiungi" href="#impostazioni/voci/nuova">+ Voce</a></div>
+      <div class="riga"><p class="lbl">Voci delle spese · ${libro.vociVariabili.length}</p><a class="tasto-piccolo tasto-link aggiungi" href="#impostazioni/voci/nuova">+ Voce</a></div>
+      <p class="sec">Fino a ${MAX_VOCI} voci; il file Excel ne ha ${RIGHE_EXCEL.voci} righe: oltre, l'export in Excel si ferma.</p>
       ${vociOrdinate(libro).map((v) => html`<a class="conto" href=${`#impostazioni/voci/${encodeURIComponent(v.id)}`}><span class="nome">${v.nome}<span class="sec">${v.categoria || 'Senza categoria'} · ${v.tipo}</span></span><span aria-hidden="true">›</span></a>`)}
     </section>${indietro('#impostazioni', 'Torna alle impostazioni')}</main>`;
   }
@@ -197,7 +222,8 @@ export function ImpostazioniLibro({ arg }) {
   if (sezione === 'fisse') {
     const nome = new Map(libro.vociVariabili.map((v) => [v.id, v.nome]));
     return html`<main class="schermata">${messaggi}<section class="card">
-      <div class="riga"><p class="lbl">Uscite fisse · ${libro.vociFisse.length} di ${MAX_FISSE}</p><a class="tasto-piccolo tasto-link aggiungi" href="#impostazioni/fisse/nuova">+ Fissa</a></div>
+      <div class="riga"><p class="lbl">Uscite fisse · ${libro.vociFisse.length}</p><a class="tasto-piccolo tasto-link aggiungi" href="#impostazioni/fisse/nuova">+ Fissa</a></div>
+      <p class="sec">Fino a ${MAX_FISSE} uscite fisse; il file Excel ne ha ${RIGHE_EXCEL.fisse} righe: oltre, l'export in Excel si ferma.</p>
       ${fisseOrdinate(libro).map((f) => html`<a class="conto" href=${`#impostazioni/fisse/${encodeURIComponent(f.id)}`}><span class="nome">${f.stima ? '~ ' : ''}${f.nome}<span class="sec">${f.bustaDi ? `busta di ${nome.get(f.bustaDi) ?? '?'} · ${formattaEuro(f.budgetStandard ?? 0)}` : (f.categoria || 'Senza categoria')}</span></span><span aria-hidden="true">›</span></a>`)}
     </section>${indietro('#impostazioni', 'Torna alle impostazioni')}</main>`;
   }
@@ -210,7 +236,9 @@ export function ImpostazioniLibro({ arg }) {
   if (sezione === 'conti') {
     return html`<main class="schermata">${messaggi}
       <${Conti} libro=${libro} occupato=${occupato} onNome=${(id, n) => chiedi((l) => conNomeConto(l, id, n, oggi))}
-        onEntrata=${(tipo, k) => chiedi((l) => conContoEntrata(l, tipo, k))} />
+        onEntrata=${(tipo, k) => chiedi((l) => conContoEntrata(l, tipo, k))}
+        onNuovo=${(c) => chiedi((l) => conContoNuovo(l, c, oggi))}
+        onElimina=${(k) => confirm(`Eliminare il conto ${k.nome}?`) && chiedi((l) => senzaConto(l, k.id))} />
       ${indietro('#impostazioni', 'Torna alle impostazioni')}</main>`;
   }
   return html`<main class="schermata"><p class="avviso-errore">Sezione non trovata.</p>${indietro('#impostazioni', 'Torna alle impostazioni')}</main>`;
