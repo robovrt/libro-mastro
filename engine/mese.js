@@ -2,7 +2,7 @@
 // tutto viene da calcolaLibro (gli stessi numeri del file Excel), più i valori derivati del §2.5.
 import { giorniDelMese, settimaneDelMese, meseDi } from './calendario.js';
 import { somma } from './soldi.js';
-import { quadratura } from './cashflow.js';
+import { quadraturaOggi } from './conti.js';
 
 export const SENZA_CATEGORIA = 'Senza categoria';
 
@@ -62,9 +62,8 @@ export function riepilogoMese(libro, ris, chiave, oggi) {
     .map(([nome, totale]) => ({ nome, totale, sforata: sforate.has(nome) }))
     .sort((a, b) => b.totale - a.totale || a.nome.localeCompare(b.nome));
 
-  // Quadratura (§2.6): come la cella B111, solo per il periodo del mese di oggi.
-  const totaleSaldi = somma(libro.conti.map((k) => k.saldoApertura));
-  const quadra = chiave === meseDi(oggi) ? quadratura(p, totaleSaldi) : null;
+  // Quadratura a oggi (§2.6, D13), solo per il periodo del mese di oggi: come la B111 più il ponte e i saldi attesi.
+  const quadra = chiave === meseDi(oggi) ? quadraturaOggi(libro, oggi, ris) : null;
 
   return {
     chiave, meseEntrate: p.meseEntrate,

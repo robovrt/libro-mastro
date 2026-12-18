@@ -2,7 +2,9 @@
 // i numeri vengono da calcolaLibro (gli stessi del Cash Flow); le modifiche restituiscono un libro nuovo e non toccano quello ricevuto.
 import { periodiDelLibro, meseDi, aggiungiMesi, nomeMese } from './calendario.js';
 import { somma, formattaEuro } from './soldi.js';
-import { speseManuali } from './spesa.js';
+import { speseManuali, contiPersonali } from './spesa.js';
+import { entrateDelTelefono } from './entrate.js';
+import { saldiReali } from './conti.js';
 import { movimentiModificati, eliminatiDelFile } from './movimenti.js';
 import { Errore } from './errori.js';
 
@@ -93,9 +95,20 @@ function modificaFissa(libro, chiave, idFissa, oggi, cambia) {
   return { ...libro, periodi: { ...libro.periodi, [chiave]: { ...per, fisse: { ...(per.fisse ?? {}), [idFissa]: f } } } };
 }
 
-/** Spunta "eseguita" di una fissa o di una busta. */
-export const conSpunta = (libro, chiave, idFissa, eseguita, oggi) =>
-  modificaFissa(libro, chiave, idFissa, oggi, (f) => { f.eseguita = eseguita === true; });
+/**
+ * Spunta "eseguita" di una fissa o di una busta. Per una fissa che non è una busta, `conto` è il conto che l'ha pagata
+ * (§2.10): si salvano `conto` e `pagataIl` (oggi). Togliendo la spunta si cancellano.
+ */
+export function conSpunta(libro, chiave, idFissa, eseguita, oggi, conto = null) {
+  const busta = eBusta(libro, chiave, idFissa);
+  if (eseguita === true && conto != null && (busta || !contiPersonali(libro).some((k) => k.id === conto))) {
+    throw new Errore(busta ? 'Le buste non hanno un conto: sono solo un budget.' : 'Scegli un conto.');
+  }
+  return modificaFissa(libro, chiave, idFissa, oggi, (f) => {
+    f.eseguita = eseguita === true;
+    if (f.eseguita && conto != null) { f.conto = conto; f.pagataIl = oggi; } else if (!f.eseguita) { delete f.conto; delete f.pagataIl; }
+  });
+}
 
 /** Importo del mese di una fissa (non busta): come riscrivere la cella con un numero, l'espressione si cancella. */
 export function conImporto(libro, chiave, idFissa, importo, oggi) {
@@ -117,6 +130,7 @@ export function fisseModificate(libro) {
     Object.entries(p?.fisse ?? {}).filter(([, f]) => f?.modificata).map(([voce, fissa]) => ({ chiave, voce, fissa })));
 }
 
-/** C'è almeno una modifica fatta sul telefono (spesa manuale, movimento modificato o eliminato, fissa modificata)? (§2.11) */
+/** C'è almeno una modifica fatta sul telefono (spesa, movimento, fissa, entrata a mano o saldo reale)? (§2.11) */
 export const haModificheManuali = (libro) => speseManuali(libro).length > 0 || movimentiModificati(libro).length > 0
-  || eliminatiDelFile(libro).length > 0 || fisseModificate(libro).length > 0;
+  || eliminatiDelFile(libro).length > 0 || fisseModificate(libro).length > 0
+  || entrateDelTelefono(libro).length > 0 || saldiReali(libro).length > 0;

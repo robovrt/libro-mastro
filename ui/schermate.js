@@ -1,5 +1,5 @@
 // Schermate dell'app. Mese, Nuova spesa, Buste e fisse e Movimenti sono in ui/mese.js, ui/spesa.js, ui/buste.js, ui/movimenti.js;
-// le altre sono ancora segnaposto: ognuna dice in quale versione arriva (SPEC §12).
+// Entrata e Patrimonio in ui/entrata.js e ui/patrimonio.js. InArrivo resta per le parti che arrivano più avanti (SPEC §12).
 import { html, useState } from '../vendor/preact-htm.js';
 import { Dati } from './dati.js';
 import { TEMI, leggiScelta, salvaScelta } from './tema.js';
@@ -15,6 +15,8 @@ export const SCHEDE = [
 ];
 /** Nuova spesa: si apre dal tasto "+" accanto al titolo del Mese, non dalla barra. */
 export const NUOVA_SPESA = { id: 'spesa', titolo: 'Nuova spesa', versione: '0.5', testo: 'Inserimento veloce di una spesa: importo, voce, conto, nota.' };
+/** Entrata: si apre dal "+" del Mese (nuova) o da Patrimonio (modifica) (SPEC §2.13). */
+export const ENTRATA = { id: 'entrata', titolo: 'Nuova entrata' };
 /** Modifica di un movimento o rimborso nuovo: si apre dalla schermata Movimenti (SPEC §2.12). */
 export const MOVIMENTO = { id: 'movimento', titolo: 'Modifica movimento' };
 export const IMPOSTAZIONI = { id: 'impostazioni', titolo: 'Impostazioni' };

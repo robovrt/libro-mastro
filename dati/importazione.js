@@ -4,6 +4,8 @@ import { leggiCartella, analizza } from '../excel/confronto.js';
 import { sha256, improntaLibro } from './impronta.js';
 import { fisseModificate } from '../engine/buste.js';
 import { stessoMovimento, movimentiModificati, eliminatiDelFile } from '../engine/movimenti.js';
+import { entrateDelTelefono, stessaEntrata } from '../engine/entrate.js';
+import { saldiReali } from '../engine/conti.js';
 import { Errore } from '../engine/errori.js';
 
 /** Data di oggi sul telefono, "AAAA-MM-GG" (ora locale). */
@@ -78,15 +80,33 @@ export function modifichePerse(attuale, nuovo) {
   const valore = (x) => x ?? null;
   const perse = fisseModificate(attuale).filter(({ chiave, voce, fissa }) => {
     const n = nuovo?.periodi?.[chiave]?.fisse?.[voce];
-    return !n || !!n.eseguita !== !!fissa.eseguita || valore(n.importo) !== valore(fissa.importo) || valore(n.budget) !== valore(fissa.budget);
+    return !n || !!n.eseguita !== !!fissa.eseguita || valore(n.importo) !== valore(fissa.importo) || valore(n.budget) !== valore(fissa.budget)
+      || valore(n.conto) !== valore(fissa.conto);
   });
   return { numero: perse.length };
 }
 
-/** Tutto quello che sostituendo i dati andrebbe perso (§2.11): spese manuali, modifiche ai movimenti e alle fisse. */
+/**
+ * Entrate registrate sul telefono (§2.13: inserite a mano o del file segnate arrivate) che nei dati nuovi mancano
+ * o sono diverse. Con l'import dell'Excel quelle a mano sono tutte.
+ */
+export function entratePerse(attuale, nuovo) {
+  const nuove = new Map((nuovo?.entrate ?? []).map((e) => [e.id, e]));
+  return { numero: entrateDelTelefono(attuale).filter((e) => !nuove.has(e.id) || !stessaEntrata(e, nuove.get(e.id))).length };
+}
+
+/** Saldi reali (§2.14) che nei dati nuovi non ci sono (stesso conto, data e saldo). */
+export function saldiPersi(attuale, nuovo) {
+  const chiave = ({ conto, rilevazione: r }) => `${conto}|${r.data}|${r.saldo}`;
+  const nuovi = new Set(saldiReali(nuovo).map(chiave));
+  return { numero: saldiReali(attuale).filter((x) => !nuovi.has(chiave(x))).length };
+}
+
+/** Tutto quello che sostituendo i dati andrebbe perso (§2.11): spese manuali, modifiche a movimenti e fisse, entrate e saldi reali. */
 export function perditeSostituzione(attuale, nuovo) {
   const spese = spesePerse(attuale, nuovo), movimenti = movimentiPersi(attuale, nuovo), fisse = modifichePerse(attuale, nuovo);
-  return { numero: spese.numero + movimenti.numero + fisse.numero, spese, movimenti, fisse };
+  const entrate = entratePerse(attuale, nuovo), saldi = saldiPersi(attuale, nuovo);
+  return { numero: spese.numero + movimenti.numero + fisse.numero + entrate.numero + saldi.numero, spese, movimenti, fisse, entrate, saldi };
 }
 
 const modifiche = (n, dove) => `${n} ${n === 1 ? 'modifica' : 'modifiche'} ${dove}`;
@@ -98,21 +118,25 @@ const numero = (x) => x?.numero ?? 0;
  * "2 spese inserite a mano (dal 3/5/2030 al 17/5/2030), 1 modifica ai movimenti e 1 modifica alle uscite fisse"
  * (solo le parti che ci sono).
  */
-export function descriviPerdite({ spese, movimenti, fisse }) {
+export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi }) {
   return elenca([
     numero(spese) && descriviPerse(spese),
     numero(movimenti) && modifiche(movimenti.numero, 'ai movimenti'),
     numero(fisse) && modifiche(fisse.numero, 'alle uscite fisse'),
+    numero(entrate) && `${entrate.numero} ${entrate.numero === 1 ? 'entrata registrata' : 'entrate registrate'} sul telefono`,
+    numero(saldi) && `${saldi.numero} ${saldi.numero === 1 ? 'saldo reale' : 'saldi reali'}`,
   ].filter(Boolean));
 }
 
 /** Testo della spunta di conferma: "cancella le 2 spese inserite a mano, la modifica ai movimenti e …". */
-export function testoConfermaPerdite({ spese, movimenti, fisse }) {
+export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi }) {
   const parte = (n, uno, molti) => (n === 1 ? uno : `le ${n} ${molti}`);
   return `cancella ${elenca([
     numero(spese) && parte(spese.numero, 'la spesa inserita a mano', 'spese inserite a mano'),
     numero(movimenti) && parte(movimenti.numero, 'la modifica ai movimenti', 'modifiche ai movimenti'),
     numero(fisse) && parte(fisse.numero, 'la modifica alle uscite fisse', 'modifiche alle uscite fisse'),
+    numero(entrate) && parte(entrate.numero, 'l\'entrata registrata sul telefono', 'entrate registrate sul telefono'),
+    numero(saldi) && parte(saldi.numero, 'il saldo reale', 'saldi reali'),
   ].filter(Boolean))}`;
 }
 

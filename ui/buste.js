@@ -6,7 +6,8 @@ import { oggiLocale } from '../dati/importazione.js';
 import { calcolaLibro } from '../engine/cashflow.js';
 import { meseIniziale } from '../engine/mese.js';
 import { riepilogoBuste, conSpunta, conImporto, conBudget, haModificheManuali, descriviNonSpuntate } from '../engine/buste.js';
-import { premiTasto, importoDaTesto } from '../engine/spesa.js';
+import { premiTasto, importoDaTesto, contiPersonali } from '../engine/spesa.js';
+import { contoPredefinitoFissa } from '../engine/conti.js';
 import { nomeMese } from '../engine/calendario.js';
 import { formattaEuro as euro } from '../engine/soldi.js';
 import { PrimoBackup, TASTI } from './spesa.js';
@@ -73,6 +74,27 @@ function Modifica({ m, chiave, occupato, onSalva, onAnnulla }) {
     </div>`;
 }
 
+/** Spunta di una fissa (non busta): da quale conto è stata pagata (§2.10). */
+function ContoFissa({ libro, f, occupato, onConferma, onAnnulla }) {
+  const [conto, setConto] = useState(() => contoPredefinitoFissa(libro, f.voce));
+  const conti = contiPersonali(libro);
+  return html`
+    <section class="card">
+      <p class="lbl">Pagata da quale conto?</p>
+      <p>${f.nome} · <span class="tnum">${euro(f.importo)}</span></p>
+      <div class="scelte" role="radiogroup" aria-label="Conto" style=${`grid-template-columns:repeat(${Math.min(conti.length, 3)},minmax(0,1fr))`}>
+        ${conti.map((k) => html`
+          <button type="button" role="radio" aria-checked=${k.id === conto} class=${k.id === conto ? 'attiva' : ''}
+            onClick=${() => setConto(k.id)}>${k.nome}</button>`)}
+      </div>
+      <p class="sec">Esce dal saldo atteso di quel conto da oggi.</p>
+      <div class="tasti">
+        <button type="button" class="tasto secondario" disabled=${occupato} onClick=${onAnnulla}>Annulla</button>
+        <button type="button" class="tasto" disabled=${occupato || !conto} onClick=${() => onConferma(conto)}>Segna pagata</button>
+      </div>
+    </section>`;
+}
+
 export function Buste({ chiaveIniziale }) {
   const [stato, setStato] = useState({ caricamento: true });
   const [chiave, setChiave] = useState(null);
@@ -81,6 +103,7 @@ export function Buste({ chiaveIniziale }) {
   const [errore, setErrore] = useState(null);
   const [occupato, setOccupato] = useState(false);
   const [mostraZero, setMostraZero] = useState(false);
+  const [pagata, setPagata] = useState(null);       // fissa appena spuntata: si sceglie il conto (§2.10)
 
   const carica = () => leggiDati().then((dati) => {
     if (!dati.libro) { setStato({ vuoto: true }); return; }
@@ -113,7 +136,7 @@ export function Buste({ chiaveIniziale }) {
         throw new Errore('Dopo il salvataggio la modifica non risulta: riprova.');
       }
       await proteggiDati();
-      setModifica(null);
+      setModifica(null); setPagata(null);
       await carica();
     } catch (e) { setErrore(testoErrore(e)); await carica(); } finally { setOccupato(false); }
   };
@@ -136,7 +159,20 @@ export function Buste({ chiaveIniziale }) {
     </main>`;
   }
 
-  const spunta = (voce) => (eseguita) => chiedi((l) => conSpunta(l, chiave, voce, eseguita, oggi));
+  if (pagata) {
+    return html`<main class="schermata">
+      <${ContoFissa} libro=${libro} f=${pagata} occupato=${occupato} onAnnulla=${() => { setPagata(null); carica(); }}
+        onConferma=${(conto) => chiedi((l) => conSpunta(l, chiave, pagata.voce, true, oggi, conto))} />
+      ${errore && html`<p class="avviso-errore" role="status">${errore}</p>`}
+    </main>`;
+  }
+
+  // Le buste si spuntano subito; le altre fisse chiedono prima il conto (§2.10).
+  const spunta = (x) => (eseguita) => {
+    setErrore(null);
+    if (eseguita && !x.busta && contiPersonali(libro).length) setPagata(x);
+    else chiedi((l) => conSpunta(l, chiave, x.voce, eseguita, oggi));
+  };
   const apri = (x, tipo) => () => {
     setErrore(null);
     setModifica({ voce: x.voce, nome: x.nome, tipo, attuale: tipo === 'budget' ? x.budget : x.importo, espressione: x.espressione });
@@ -155,16 +191,16 @@ export function Buste({ chiaveIniziale }) {
       <section class="card">
         <p class="lbl">Buste</p>
         ${r.buste.length === 0 ? html`<p class="sec">Nessuna busta con budget in questo mese.</p>`
-          : r.buste.map((b) => html`<${Busta} b=${b} occupato=${occupato} onSpunta=${spunta(b.voce)} onBudget=${apri(b, 'budget')} />`)}
+          : r.buste.map((b) => html`<${Busta} b=${b} occupato=${occupato} onSpunta=${spunta(b)} onBudget=${apri(b, 'budget')} />`)}
       </section>
 
       <section class="card">
         <div class="riga"><p class="lbl">Uscite fisse</p><span class="sec tnum">${r.pagate} su ${r.daPagare} pagate</span></div>
-        ${r.fisse.map((f) => html`<${Fissa} f=${f} occupato=${occupato} onSpunta=${spunta(f.voce)} onImporto=${apri(f, 'importo')} />`)}
+        ${r.fisse.map((f) => html`<${Fissa} f=${f} occupato=${occupato} onSpunta=${spunta(f)} onImporto=${apri(f, 'importo')} />`)}
         ${r.aZero.length > 0 && html`
           <button type="button" class="tasto secondario" onClick=${() => setMostraZero((x) => !x)}>
             ${mostraZero ? 'Nascondi' : 'Mostra'} le ${r.aZero.length} fisse a 0 €</button>
-          ${mostraZero && r.aZero.map((f) => html`<${Fissa} f=${f} occupato=${occupato} onSpunta=${spunta(f.voce)} onImporto=${apri(f, 'importo')} />`)}`}
+          ${mostraZero && r.aZero.map((f) => html`<${Fissa} f=${f} occupato=${occupato} onSpunta=${spunta(f)} onImporto=${apri(f, 'importo')} />`)}`}
         <div class="riga totale"><span>Programmate</span><span class="tnum">${euro(r.programmate)}</span></div>
         <div class="riga"><span>Eseguite</span><span class="tnum">${euro(r.eseguite)}</span></div>
       </section>

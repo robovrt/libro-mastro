@@ -16,14 +16,21 @@ const segno = (m) => (m < 0 ? 'neg' : '');
 const minuscolo = (ym) => nomeMese(ym).toLowerCase();
 const titolo = (ym) => `${nomeMese(ym)} ${ym.slice(0, 4)}`;
 
+/** Il "+" apre la scelta: Spesa o Entrata (SPEC §2.13, §13). */
 function Testata({ chiave }) {
+  const [aperto, setAperto] = useState(false);
   return html`
     <header class="testata">
       <h1>${chiave ? titolo(chiave) : 'Mese'}</h1>
       <div class="azioni">
-        <a class="tasto-piu" href="#spesa" aria-label="Nuova spesa">${Icona.piu()}</a>
+        <button type="button" class="tasto-piu" aria-label="Nuova spesa o entrata" aria-expanded=${aperto} onClick=${() => setAperto((x) => !x)}>${Icona.piu()}</button>
         <a class="tasto-icona" href="#impostazioni" aria-label="Impostazioni">${Icona.impostazioni()}</a>
       </div>
+      ${aperto && html`
+      <nav class="menu-piu" aria-label="Nuova">
+        <a class="tasto tasto-link" href="#spesa">Spesa</a>
+        <a class="tasto secondario tasto-link" href="#entrata">Entrata</a>
+      </nav>`}
     </header>`;
 }
 
@@ -54,9 +61,10 @@ function Principale({ r }) {
         <p class=${`grande ${segno(r.residuo)}`}>${euro(r.residuo)}</p>
         <p class="sec">${r.alGiorno === null ? 'Mese chiuso'
           : html`<strong class="tnum">${euro(r.alGiorno)}</strong> al giorno · ${r.giorniRimanenti} ${r.giorniRimanenti === 1 ? 'giorno' : 'giorni'}`}</p>
-        ${q && (q.torna
+        ${q && html`<a class="tasto-link-badge" href="#patrimonio">${q.torna
           ? html`<span class="badge">✓ Conti in quadratura</span>`
-          : html`<span class="badge attenzione">Differenza: ${euro(q.differenza)}</span>`)}
+          : html`<span class="badge attenzione">Differenza: ${euro(q.differenza)}</span>`}</a>`}
+        ${q && q.ponteEntrate !== 0 && html`<p class="sec">compresi <span class="tnum">${euro(q.ponteEntrate)}</span> già arrivati per ${minuscolo(q.meseDopo)}</p>`}
       </div>
     </section>`;
 }

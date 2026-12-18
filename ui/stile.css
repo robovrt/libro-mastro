@@ -272,3 +272,19 @@ code { font-size: .92em; }
 .movimento .importo { font-weight: 650; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- Entrata e Patrimonio (SPEC §2.13, §2.14, §13) ---------- */
+.tasto-piu { border: 0; cursor: pointer; }
+.testata { flex-wrap: wrap; }
+.menu-piu { flex: 0 0 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.tasto-link-badge { justify-self: start; text-decoration: none; display: grid; }
+.conto {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px;
+  padding: 8px 0; border-top: 1px solid var(--card-bordo); color: inherit; text-decoration: none;
+}
+.conto:first-of-type { border-top: 0; }
+.conto .nome { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.conto .nome .sec { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.voce-conto > :first-child, .fissa-conto .nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fissa-conto { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--card-bordo); grid-template-columns: minmax(0, 1fr); }
+.tasto-piccolo.aggiungi { color: var(--accento); display: grid; place-items: center; }
