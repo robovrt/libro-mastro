@@ -5,7 +5,7 @@ import { oggiLocale } from '../dati/importazione.js';
 import { improntaLibro } from '../dati/impronta.js';
 import { haModificheManuali } from '../engine/buste.js';
 import { promemoriaBackup, testoPromemoria } from '../dati/copie.js';
-import { condividiBackup, scaricaBackup, useBackupPronto } from './condivisione.js';
+import { condividiBackup, scaricaBackup, useBackupPronto, confermaBackup } from './condivisione.js';
 import { GENERICO } from '../engine/errori.js';
 
 /** Riquadro con Condividi e Scarica quando ci sono dati del telefono non salvati da 7 giorni o più (o mai). */
@@ -26,7 +26,17 @@ export function PromemoriaBackup() {
   }, []);
   const pronto = useBackupPronto(stato?.dati ?? null);
   if (!stato) return null;
-  if (esito?.salvato) return html`<p class="avviso-ok" role="status">${esito.testo}</p>`;
+  if (esito?.confermato || (esito?.salvato && !esito.daConfermare)) return html`<p class="avviso-ok" role="status">${esito.testo}</p>`;
+  if (esito?.daConfermare) {
+    return html`<section class="card promemoria-backup">
+      <p class="lbl">Backup</p>
+      <p>Il backup è arrivato in OneDrive? Controlla che il caricamento sia finito, poi conferma.</p>
+      <div class="tasti">
+        <button type="button" class="tasto" onClick=${() => { confermaBackup(pronto); setEsito({ confermato: true, testo: 'Backup salvato fuori dal telefono.' }); }}>Sì, è salvato</button>
+        <button type="button" class="tasto secondario" onClick=${() => setEsito(null)}>No, riprova</button>
+      </div>
+    </section>`;
+  }
   const condividi = () => { setEsito(null); condividiBackup(pronto).then(setEsito, () => setEsito({ testo: GENERICO, tipo: 'errore' })); };
   return html`<section class="card promemoria-backup">
     <p class="lbl">Backup</p>

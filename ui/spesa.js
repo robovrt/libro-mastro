@@ -13,7 +13,7 @@ import { quotaMia } from '../engine/cashflow.js';
 import { SceltaNuovo } from './nuovo.js';
 import { giorniDelMese } from '../engine/calendario.js';
 import { formattaEuro, inEuro } from '../engine/soldi.js';
-import { condividiBackup, scaricaBackup, useBackupPronto } from './condivisione.js';
+import { condividiBackup, scaricaBackup, useBackupPronto, confermaBackup } from './condivisione.js';
 import { Errore, testoErrore, GENERICO } from '../engine/errori.js';
 
 export const TASTI = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'];
@@ -42,7 +42,18 @@ export function PrimoBackup({ dati, onFatto, onAnnulla, indietro = 'Torna alla s
   const pronto = useBackupPronto(dati);   // preparato subito: Condividi parte direttamente dal tocco (§6.1)
   const [esito, setEsito] = useState(null);
   // Condiviso o scaricato: si continua. Altrimenti il messaggio (es. "tocca Scarica") resta sopra i tasti.
-  const mostra = (r) => { if (r?.salvato) onFatto(); else setEsito(r); };
+  // Condiviso: prima di continuare si chiede se il caricamento è finito (§2.22).
+  const mostra = (r) => { if (r?.salvato && !r.daConfermare) onFatto(); else setEsito(r); };
+  if (esito?.daConfermare) {
+    return html`<section class="card">
+      <p class="lbl">Backup</p>
+      <p>Il backup è arrivato in OneDrive? Controlla che il caricamento sia finito, poi continua.</p>
+      <div class="tasti">
+        <button type="button" class="tasto" onClick=${() => { confermaBackup(pronto); onFatto(); }}>Sì, continua</button>
+        <button type="button" class="tasto secondario" onClick=${() => setEsito(null)}>No, riprova</button>
+      </div>
+    </section>`;
+  }
   const condividi = () => {
     setEsito(null);
     condividiBackup(pronto).then(mostra, () => setEsito({ testo: GENERICO, tipo: 'errore' }));

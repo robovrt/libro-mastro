@@ -5,7 +5,7 @@ import { preparaImport, oggiLocale, perditeSostituzione, descriviPerdite, testoC
 import { leggiBackup, nomeBackup } from '../dati/salvataggio.js';
 import { leggiDati, salvaDati, proteggiDati, datiProtetti, leggiCopie, leggiUltimoBackup } from '../dati/archivio.js';
 import { copieOrdinate } from '../dati/copie.js';
-import { condividiBackup, scaricaBackup, useBackupPronto } from './condivisione.js';
+import { condividiBackup, scaricaBackup, useBackupPronto, confermaBackup } from './condivisione.js';
 import { Errore, testoErrore, GENERICO } from '../engine/errori.js';
 import { improntaLibro, breve } from '../dati/impronta.js';
 import { nomeMese } from '../engine/calendario.js';
@@ -195,8 +195,14 @@ export function Dati() {
 
   /** Dopo un backup salvato: aggiorna "Ultimo backup fuori dal telefono" senza rileggere. */
   const salvato = (r, modo) => {
-    if (r?.salvato && pronto) setStato((s) => ({ ...s, ultimoBackup: { data: oggiLocale(), modo, impronta: pronto.impronta } }));
+    if (r?.salvato && !r.daConfermare && pronto) setStato((s) => ({ ...s, ultimoBackup: { data: oggiLocale(), modo, impronta: pronto.impronta } }));
     return r;
+  };
+  /** Condiviso: si ricorda solo quando l'utente conferma che è arrivato (§2.22). */
+  const conferma = () => {
+    confermaBackup(pronto);
+    setStato((s) => ({ ...s, ultimoBackup: { data: oggiLocale(), modo: 'condiviso', impronta: pronto.impronta } }));
+    setMsg({ testo: 'Backup salvato fuori dal telefono.' });
   };
 
   /** Condividi → OneDrive (navigator.share subito, nel tocco), oppure Scarica → Download (ui/condivisione.js). */
@@ -236,6 +242,10 @@ export function Dati() {
           <button type="button" class="tasto" disabled=${occupato || !pronto} onClick=${condividi}>Condividi</button>
           <button type="button" class="tasto secondario" disabled=${occupato || !pronto} onClick=${scarica}>Scarica</button>
         </div>
+        ${msg?.daConfermare && html`<div class="tasti">
+          <button type="button" class="tasto" onClick=${conferma}>È in OneDrive</button>
+          <button type="button" class="tasto secondario" onClick=${() => setMsg(null)}>Non è arrivato</button>
+        </div>`}
         <div class="riga"><span>Ultimo backup fuori dal telefono</span><span class="tnum">${stato.ultimoBackup ? `${dataIt(stato.ultimoBackup.data)} (${stato.ultimoBackup.modo})` : 'mai'}</span></div>
         <p class="sec">Condividi → OneDrive → cartella "Backup Libro Mastro" (non nella cartella del codice). Scarica → cartella Download del telefono. Il nome sarà ${nomeBackup(oggiLocale())}.</p>`}
       <button type="button" class="tasto secondario" disabled=${occupato} onClick=${() => sceltaBackup.current.click()}>Ripristina un backup</button>

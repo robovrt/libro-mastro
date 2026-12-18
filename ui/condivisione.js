@@ -40,7 +40,13 @@ export function useBackupPronto(dati) {
 const ok = (testo) => ({ testo, tipo: 'ok', salvato: true });
 
 /** Ricorda il backup salvato fuori dal telefono (§2.22). Se non riesce, il backup è comunque salvato: nessun messaggio. */
-const ricorda = (pronto, modo) => { segnaBackup({ data: oggiLocale(), modo, impronta: pronto.impronta }).catch(() => {}); };
+const ricorda = (pronto, modo) => segnaBackup({ data: oggiLocale(), modo, impronta: pronto.impronta }).catch(() => {});
+
+/**
+ * Condividi dice solo che è stata scelta un'app (es. OneDrive), non che il caricamento è finito: il backup condiviso
+ * si ricorda solo quando l'utente conferma che è arrivato (§2.22).
+ */
+export const confermaBackup = (pronto) => ricorda(pronto, 'condiviso');
 const attenzione = (testo, salvato = false) => ({ testo, tipo: 'attenzione', salvato });
 
 /**
@@ -76,7 +82,7 @@ export function condividiBackup(pronto) {
   let richiesta;
   try { richiesta = navigator.share({ files: [pronto.file], title: 'Backup Libro Mastro' }); } catch (e) { richiesta = Promise.reject(e); }
   return Promise.resolve(richiesta).then(
-    () => { ricorda(pronto, 'condiviso'); return ok(`Backup "${pronto.file.name}" condiviso. Controlla in OneDrive che il caricamento sia finito.`); },
+    () => ({ ...ok(`Backup "${pronto.file.name}" inviato. Controlla in OneDrive che il caricamento sia finito.`), daConfermare: true }),
     (e) => (e?.name === 'AbortError' ? null : passaAScarica('La condivisione non è riuscita.')),
   );
 }
