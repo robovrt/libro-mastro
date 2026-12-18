@@ -112,7 +112,11 @@ export const entrateDaSegnare = (libro, oggi) => (libro?.entrate ?? [])
  * Segna arrivata un'entrata del file o prevista (§2.13, §2.21): conto e giorno d'arrivo (non nel futuro).
  * L'importo del file resta quello; quello previsto si può correggere (`importo`, se dato).
  */
-export function conEntrataArrivata(libro, id, conto, data, oggi, importo = null) {
+/**
+ * Segna arrivata un'entrata del file o prevista. `giaNelSaldo`: arrivata il giorno dell'import su un conto che parte
+ * dal saldo del file, e quel saldo la comprende già (§2.14): resta nel ponte ma non si aggiunge al saldo atteso.
+ */
+export function conEntrataArrivata(libro, id, conto, data, oggi, importo = null, { giaNelSaldo = false } = {}) {
   const e = libro.entrate.find((x) => x.id === id);
   if (!e || (e.origine !== 'excel' && e.origine !== 'prevista')) throw new Errore('Entrata da segnare non trovata.');
   if (!contiPersonali(libro).some((k) => k.id === conto)) throw new Errore('Scegli un conto.');
@@ -121,7 +125,11 @@ export function conEntrataArrivata(libro, id, conto, data, oggi, importo = null)
   const nuovoImporto = importo ?? e.importo;
   if (nuovoImporto !== e.importo && e.origine !== 'prevista') throw new Errore('L\'importo di un\'entrata del file non si cambia dal telefono.');
   if (!Number.isInteger(nuovoImporto) || nuovoImporto <= 0 || nuovoImporto >= LIMITE) throw new Errore('Scrivi un importo maggiore di zero.');
-  return { ...libro, entrate: libro.entrate.map((x) => (x.id === id ? { ...x, conto, data, importo: nuovoImporto, modificata: oggi } : x)) };
+  const segna = (x) => {
+    const { giaNelSaldo: _, ...resto } = x;
+    return { ...resto, conto, data, importo: nuovoImporto, modificata: oggi, ...(giaNelSaldo ? { giaNelSaldo: true } : {}) };
+  };
+  return { ...libro, entrate: libro.entrate.map((x) => (x.id === id ? segna(x) : x)) };
 }
 
 /** Le entrate a mano, la più recente per prima (per data, poi per inserimento). */

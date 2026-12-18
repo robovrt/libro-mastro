@@ -29,6 +29,17 @@ export function partenza(libro, conto) {
 const dopo = (p, data) => p.data == null || (p.tipo === 'apertura' ? data >= p.data : data > p.data);
 
 /**
+ * Un'entrata arrivata in questo giorno su questo conto potrebbe essere già nel saldo del file (§2.14): succede solo
+ * se il conto parte dal saldo del file e il giorno è quello dell'import. Allora l'app chiede prima di sommarla.
+ */
+export function chiedeSeGiaNelSaldo(libro, idConto, data) {
+  const k = contiPersonali(libro).find((x) => x.id === idConto);
+  if (!k) return false;
+  const p = partenza(libro, k);
+  return p.tipo === 'apertura' && p.data != null && data === p.data;
+}
+
+/**
  * Registrazioni del telefono con il conto `idConto`: entrate (+), spese (−, i rimborsi +) e fisse pagate (−).
  * @returns {{ data, tipo: 'entrata'|'spesa'|'fissa', descrizione, effetto, rif }[]} in ordine di data
  */
@@ -40,7 +51,7 @@ export function registrazioni(libro, ris, idConto) {
     if (m.conto === idConto) r.push({ data: m.data, tipo: 'spesa', descrizione: voceVar.get(m.voce) ?? '?', effetto: -m.importo, rif: m.id });
   }
   for (const e of libro.entrate) {
-    if (e.conto === idConto && e.data) r.push({ data: e.data, tipo: 'entrata', descrizione: nomeTipo(e.tipo), effetto: e.importo, rif: e.id });
+    if (e.conto === idConto && e.data && !e.giaNelSaldo) r.push({ data: e.data, tipo: 'entrata', descrizione: nomeTipo(e.tipo), effetto: e.importo, rif: e.id });
   }
   const nomeConto = (id) => (id === ALTRO ? 'altra persona' : libro.conti.find((k) => k.id === id)?.nome ?? '?');
   for (const t of libro.trasferimenti ?? []) {

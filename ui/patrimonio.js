@@ -5,7 +5,7 @@ import { leggiDati, aggiornaLibro, proteggiDati } from '../dati/archivio.js';
 import { oggiLocale } from '../dati/importazione.js';
 import { calcolaLibro } from '../engine/cashflow.js';
 import {
-  saldiConti, quadraturaOggi, conSaldoReale, senzaUltimoSaldoReale, storicoSaldi, fissePagateSenzaConto, conContoFissa,
+  saldiConti, quadraturaOggi, conSaldoReale, senzaUltimoSaldoReale, storicoSaldi, fissePagateSenzaConto, conContoFissa, chiedeSeGiaNelSaldo,
 } from '../engine/conti.js';
 import { ultimeEntrate, nomeTipo, entrateDaSegnare, conEntrataArrivata } from '../engine/entrate.js';
 import { haModificheManuali } from '../engine/buste.js';
@@ -190,6 +190,9 @@ function DaSegnare({ libro, oggi, occupato, onArrivata }) {
         const cambia = (x) => setScelte({ ...scelte, [e.id]: { ...s, ...x } });
         const importo = prevista ? importoDaCampo(s.importo) : e.importo;
         const valido = Number.isInteger(importo) && importo > 0;
+        const chiede = chiedeSeGiaNelSaldo(libro, s.conto, s.data);
+        const nomeConto = conti.find((c) => c.id === s.conto)?.nome ?? 'questo conto';
+        const segna = (giaNelSaldo) => onArrivata(e, { ...s, importo, giaNelSaldo });
         return html`
         <div class="fissa-conto">
           <div class="riga"><span class="nome">${prevista ? `${nomeTipo(e.tipo)} previsto · ${minuscolo(e.mese)}` : `${nomeTipo(e.tipo)} · entrate di ${minuscolo(e.mese)}`}</span><span class="tnum pos">+${euro(e.importo)}</span></div>
@@ -200,7 +203,15 @@ function DaSegnare({ libro, oggi, occupato, onArrivata }) {
             </select>
             <input class="campo" type="date" aria-label="Giorno di arrivo" value=${s.data} max=${oggi} onInput=${(ev) => cambia({ data: ev.currentTarget.value })} />
           </div>
-          <button type="button" class="tasto" disabled=${occupato || !valido} onClick=${() => onArrivata(e, { ...s, importo })}>${prevista ? 'Arrivato' : 'Arrivata'}</button>
+          ${chiede ? html`
+            <div class="gia-nel-saldo" role="group" aria-label="Saldo del file">
+              <p class="sec">Il file è stato importato oggi: il saldo di ${nomeConto} che c'era nel file comprende già questa entrata?</p>
+              <div class="due-mesi">
+                <button type="button" class="tasto" disabled=${occupato || !valido} onClick=${() => segna(true)}>Sì, è già compresa</button>
+                <button type="button" class="tasto secondario" disabled=${occupato || !valido} onClick=${() => segna(false)}>No, va aggiunta</button>
+              </div>
+            </div>`
+          : html`<button type="button" class="tasto" disabled=${occupato || !valido} onClick=${() => segna(false)}>${prevista ? 'Arrivato' : 'Arrivata'}</button>`}
         </div>`;
       })}
     </section>`;
@@ -407,8 +418,8 @@ export function Patrimonio({ arg }) {
     controlla: stessi((l) => l.periodi?.[f.chiave]?.fisse?.[f.voce]),
   });
 
-  const arrivata = (e, { conto, data, importo }) => chiedi({
-    trasforma: (l) => conEntrataArrivata(l, e.id, conto, data, oggi, importo),
+  const arrivata = (e, { conto, data, importo, giaNelSaldo }) => chiedi({
+    trasforma: (l) => conEntrataArrivata(l, e.id, conto, data, oggi, importo, { giaNelSaldo }),
     controlla: stessi((l) => l.entrate.find((x) => x.id === e.id)),
   });
 
