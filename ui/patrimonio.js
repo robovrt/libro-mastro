@@ -442,6 +442,7 @@ export function Patrimonio({ arg }) {
       <${SenzaConto} libro=${libro} fisse=${fissePagateSenzaConto(libro, ris)} occupato=${occupato} onAssegna=${assegna} />
       <${Entrate} libro=${libro} />
       <h2 class="titolo-sezione">Investimenti e patrimonio</h2>
+      <a class="tasto secondario tasto-link" href="#cedolini">Cedolini: importa e consulta</a>
       <nav class="naviga-mese" aria-label="Cambia mese">
         <button type="button" aria-label="Mese precedente" disabled=${!inv.precedente} onClick=${() => setChiave(inv.precedente)}>‹</button>
         <p><strong>${nomeMese(inv.chiave)} ${inv.chiave.slice(0, 4)}</strong>${inv.modificata ? html`<br />modificato il ${dataIt(inv.modificata)}` : ''}</p>

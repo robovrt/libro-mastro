@@ -46,6 +46,8 @@ export const IMPORTA = { id: 'importa', titolo: 'Importa movimenti' };
 /** Obiettivi di risparmio (SPEC §2.30): dal riquadro del Mese. */
 export const OBIETTIVI = { id: 'obiettivi', titolo: 'Obiettivi' };
 export const OBIETTIVO = { id: 'obiettivo', titolo: 'Obiettivo' };
+/** Cedolini (SPEC §2.33): da Patrimonio. */
+export const CEDOLINI = { id: 'cedolini', titolo: 'Cedolini' };
 
 export function InArrivo({ scheda }) {
   return html`

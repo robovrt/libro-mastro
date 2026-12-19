@@ -10,7 +10,8 @@ import {
 import { premiTasto, importoDaTesto, testoDaImporto, contiPersonali, MANUALE } from '../engine/spesa.js';
 import { haModificheManuali } from '../engine/buste.js';
 import { nomeMese } from '../engine/calendario.js';
-import { formattaEuro } from '../engine/soldi.js';
+import { formattaEuro, importoDaCampo, campoDaImporto } from '../engine/soldi.js';
+import { valoreBuono, conValoreBuono } from '../engine/cedolino.js';
 import { PrimoBackup, TASTI, dataIt } from './spesa.js';
 import { SceltaNuovo } from './nuovo.js';
 import { Errore, testoErrore } from '../engine/errori.js';
@@ -25,6 +26,14 @@ function ModuloEntrata({ libro, originale, occupato, errore, onSalva, onElimina 
   const [data, setData] = useState(originale?.data ?? oggiLocale());
   const [meseScelto, setMese] = useState(originale?.mese ?? null);
   const [nota, setNota] = useState(originale?.nota ?? '');
+  // Buoni pasto: numero × valore (il valore si ricorda)
+  const [nBuoni, setNBuoni] = useState('');
+  const [valBuono, setValBuono] = useState(() => campoDaImporto(valoreBuono(libro)));
+  const calcolaBuoni = (n, v) => {
+    const quanti = Number(n), valore = importoDaCampo(v);
+    if (Number.isInteger(quanti) && quanti > 0 && quanti <= 400 && Number.isInteger(valore) && valore > 0) setTesto(testoDaImporto(quanti * valore));
+  };
+  const usaBuoni = tipo === 'buoniPasto' && Number(nBuoni) > 0 && importoDaCampo(valBuono) > 0;
 
   const mesi = mesiPerData(libro, data);
   const mese = mesi.includes(meseScelto) ? meseScelto : mesi[0] ?? null;
@@ -42,6 +51,17 @@ function ModuloEntrata({ libro, originale, occupato, errore, onSalva, onElimina 
       <p class="sec">${mese ? descriviMese(mese) : 'Scegli una data dentro il libro'}</p>
       ${originale && html`<p class="sec">Inserita a mano${originale.modificata ? ` · modificata il ${dataIt(originale.modificata)}` : ''}</p>`}
     </section>
+
+    ${tipo === 'buoniPasto' && html`<section class="card">
+      <p class="lbl">Buoni pasto</p>
+      <div class="tasti">
+        <label class="campo-etichetta">Numero di buoni<input class="campo" type="text" inputmode="numeric" placeholder="es. 20" value=${nBuoni}
+          onInput=${(ev) => { setNBuoni(ev.currentTarget.value); calcolaBuoni(ev.currentTarget.value, valBuono); }} /></label>
+        <label class="campo-etichetta">Valore di uno (€)<input class="campo" type="text" inputmode="decimal" placeholder="es. 7" value=${valBuono}
+          onInput=${(ev) => { setValBuono(ev.currentTarget.value); calcolaBuoni(nBuoni, ev.currentTarget.value); }} /></label>
+      </div>
+      ${usaBuoni && html`<p class="sec">${nBuoni} × ${formattaEuro(importoDaCampo(valBuono))} = <strong class="tnum">${formattaEuro(Number(nBuoni) * importoDaCampo(valBuono))}</strong></p>`}
+    </section>`}
 
     <section class="card">
       <p class="lbl">Tipo</p>
@@ -81,7 +101,7 @@ function ModuloEntrata({ libro, originale, occupato, errore, onSalva, onElimina 
 
     ${errore && html`<p class="avviso-errore" role="status">${errore}</p>`}
     ${importo > 0 && problemi.length > 0 && html`<p class="avviso-attenzione">${problemi.join(' ')}</p>`}
-    <button type="button" class="tasto registra" disabled=${occupato || problemi.length > 0} onClick=${() => onSalva(campi)}>
+    <button type="button" class="tasto registra" disabled=${occupato || problemi.length > 0} onClick=${() => onSalva(usaBuoni ? { ...campi, nota: nota.trim() || `${nBuoni} buoni × ${formattaEuro(importoDaCampo(valBuono))}` } : campi, usaBuoni ? { valoreBuono: importoDaCampo(valBuono) } : {})}>
       ${originale ? 'Salva' : 'Registra'} ${importo > 0 ? formattaEuro(importo) : ''}
     </button>
     ${onElimina && html`<button type="button" class="tasto secondario elimina" disabled=${occupato} onClick=${onElimina}>Elimina</button>`}`;
@@ -127,17 +147,18 @@ export function Entrata({ arg }) {
   // Prima modifica fatta sul telefono: prima il backup (§2.11).
   const chiedi = (azione) => (haModificheManuali(libro) ? salva(azione) : setInAttesa(azione));
 
-  const onSalva = (campi) => {
+  const onSalva = (campi, { valoreBuono: vb = null } = {}) => {
+    const ricorda = (l) => (vb && vb !== valoreBuono(l) ? conValoreBuono(l, vb) : l);
     if (!originale) {
       let nuova;
       try { nuova = creaEntrata(libro, campi, { id: nuovoIdEntrata() }); } catch (e) { setErrore(testoErrore(e)); return; }
-      chiedi({ trasforma: (l) => conEntrata(l, nuova), controlla: uguale(nuova.id) });
+      chiedi({ trasforma: (l) => ricorda(conEntrata(l, nuova)), controlla: uguale(nuova.id) });
       return;
     }
     let prova;
     try { prova = conEntrataModificata(libro, originale.id, campi, oggi); } catch (e) { setErrore(testoErrore(e)); return; }
     if (prova === libro) { location.hash = '#patrimonio'; return; }   // nulla è cambiato
-    chiedi({ trasforma: (l) => conEntrataModificata(l, originale.id, campi, oggi), controlla: uguale(originale.id) });
+    chiedi({ trasforma: (l) => ricorda(conEntrataModificata(l, originale.id, campi, oggi)), controlla: uguale(originale.id) });
   };
   const onElimina = originale && (() => {
     if (!confirm(`Eliminare l'entrata ${nomeTipo(originale.tipo).toLowerCase()} del ${dataIt(originale.data)} di ${formattaEuro(originale.importo)}?`)) return;

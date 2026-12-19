@@ -18,6 +18,7 @@ export function genitore(id, arg) {
   if (id === 'abbonamento') return '#abbonamenti';
   if (id === 'oggetto') return '#vendite';
   if (id === 'obiettivo') return '#obiettivi';
+  if (id === 'cedolini') return '#patrimonio';
   if (id === 'importa') return arg ? `#patrimonio/${arg}` : '#patrimonio';
   return '#mese';
 }
