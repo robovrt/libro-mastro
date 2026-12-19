@@ -41,6 +41,8 @@ export const STATISTICHE = { id: 'statistiche', titolo: 'Statistiche' };
 /** In vendita (SPEC §2.27): dal riquadro del Mese. */
 export const VENDITE = { id: 'vendite', titolo: 'In vendita' };
 export const OGGETTO = { id: 'oggetto', titolo: 'Oggetto' };
+/** Importa movimenti dalle app di banca e pagamenti (SPEC §2.28): da Patrimonio. */
+export const IMPORTA = { id: 'importa', titolo: 'Importa movimenti' };
 
 export function InArrivo({ scheda }) {
   return html`

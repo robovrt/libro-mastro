@@ -76,6 +76,7 @@ function DettaglioConto({ c, conto, occupato, onSaldo, onElimina }) {
       ${c.future > 0 && html`<p class="sec">${c.future} ${c.future === 1 ? 'registrazione con data futura conterà' : 'registrazioni con data futura conteranno'} da quel giorno.</p>`}
       <div class="riga totale"><span>Saldo atteso oggi</span><strong class=${`tnum ${c.atteso < 0 ? 'neg' : ''}`}>${euro(c.atteso)}</strong></div>
       <button type="button" class="tasto" disabled=${occupato} onClick=${onSaldo}>Saldo reale</button>
+      ${conto?.tipo !== 'cointestato' && html`<a class="tasto secondario tasto-link" href=${`#importa/${encodeURIComponent(c.id)}`}>Importa movimenti</a>`}
     </section>
     ${storico.length > 0 && html`
     <section class="card">
@@ -429,7 +430,7 @@ export function Patrimonio({ arg }) {
       <${Quadratura} q=${q} />
       <${DaSegnare} libro=${libro} oggi=${oggi} occupato=${occupato} onArrivata=${arrivata} />
       <section class="card">
-        <p class="lbl">Conti</p>
+        <div class="riga"><p class="lbl">Conti</p><a class="tasto-piccolo tasto-link aggiungi" href="#importa">Importa movimenti</a></div>
         ${conti.map((x) => html`
           <a class="conto" href=${`#patrimonio/${encodeURIComponent(x.id)}`} aria-label=${`${x.nome}: saldo atteso ${euro(x.atteso)}. Apri`}>
             <span class="nome">${x.nome}<span class="sec">${daDove(x)}${x.voci.length ? ` · ${x.voci.length} ${x.voci.length === 1 ? 'registrazione' : 'registrazioni'} dopo` : ''}</span></span>

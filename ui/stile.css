@@ -386,3 +386,7 @@ select.campo:disabled { opacity: .55; }
 .nascosto { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 label.tasto { cursor: pointer; }
 
+/* Importa movimenti (§2.28) */
+.riga-import .tasti { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+details.card > summary { cursor: pointer; list-style: none; }
+details.card > summary::-webkit-details-marker { display: none; }

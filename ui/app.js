@@ -3,7 +3,7 @@ import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
 import { applicaTema, seguiTelefono } from './tema.js';
 import { registraServiceWorker } from './aggiornamento.js';
 import { Icona } from './icone.js';
-import { SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI, NUOVO_ANNO, BOLLETTE, BOLLETTA, ABBONAMENTI, ABBONAMENTO, STATISTICHE, VENDITE, OGGETTO, InArrivo, PaginaImpostazioni } from './schermate.js';
+import { SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI, NUOVO_ANNO, BOLLETTE, BOLLETTA, ABBONAMENTI, ABBONAMENTO, STATISTICHE, VENDITE, OGGETTO, IMPORTA, InArrivo, PaginaImpostazioni } from './schermate.js';
 import { Mese } from './mese.js';
 import { Spesa, eliminaSpesa } from './spesa.js';
 import { Buste } from './buste.js';
@@ -19,13 +19,14 @@ import { Bollette, Bolletta } from './bollette.js';
 import { Abbonamenti, Abbonamento } from './abbonamenti.js';
 import { Statistiche } from './statistiche.js';
 import { Vendite, Oggetto } from './vendite.js';
+import { Importa } from './estratti.js';
 import { conIndietro, genitore, nuovaCronologia } from './indietro.js';
 import { testoErrore, GENERICO } from '../engine/errori.js';
 
 const DURATA_ANNULLA = 10_000; // ms, SPEC §2.9
 const cronologia = nuovaCronologia(location.hash || '#mese');
 
-const SCHERMATE = [...SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI, NUOVO_ANNO, BOLLETTE, BOLLETTA, ABBONAMENTI, ABBONAMENTO, STATISTICHE, VENDITE, OGGETTO];
+const SCHERMATE = [...SCHEDE, NUOVA_SPESA, MOVIMENTO, ENTRATA, TRASFERIMENTO, COINTESTATO, APPUNTI, IMPOSTAZIONI, NUOVO_ANNO, BOLLETTE, BOLLETTA, ABBONAMENTI, ABBONAMENTO, STATISTICHE, VENDITE, OGGETTO, IMPORTA];
 /**
  * La schermata si legge dall'indirizzo (#mese, #buste, …): così il tasto Indietro del telefono funziona.
  * #buste/AAAA-MM e #movimenti/AAAA-MM aprono un mese preciso (SPEC §2.10, §2.12);
@@ -104,7 +105,7 @@ function App({ suNuovaVersione }) {
     : id === 'trasferimento' && arg ? 'Modifica trasferimento'
     : id === 'impostazioni' && arg ? SEZIONI.find((s) => s.id === arg.split('/')[0])?.nome ?? schermata.titolo : schermata.titolo;
   const attiva = id === 'movimento' ? 'movimenti' : id === 'spesa' ? 'nuovo' : ['entrata', 'trasferimento'].includes(id) ? (arg ? 'patrimonio' : 'nuovo')
-    : id === 'cointestato' ? 'patrimonio' : ['appunti', 'bollette', 'bolletta', 'abbonamenti', 'abbonamento', 'statistiche', 'vendite', 'oggetto'].includes(id) ? 'mese' : id === 'nuovo-anno' ? 'impostazioni' : id;
+    : id === 'cointestato' || id === 'importa' ? 'patrimonio' : ['appunti', 'bollette', 'bolletta', 'abbonamenti', 'abbonamento', 'statistiche', 'vendite', 'oggetto'].includes(id) ? 'mese' : id === 'nuovo-anno' ? 'impostazioni' : id;
   return html`
     <div class="app">
       ${id === 'mese' ? html`<${Mese} key=${giro} />` : html`
@@ -129,6 +130,7 @@ function App({ suNuovaVersione }) {
           : id === 'abbonamenti' ? html`<${Abbonamenti} />`
           : id === 'statistiche' ? html`<${Statistiche} />`
           : id === 'vendite' ? html`<${Vendite} />`
+          : id === 'importa' ? html`<${Importa} key=${arg || 'tutti'} arg=${arg} />`
           : id === 'oggetto' ? html`<${Oggetto} key=${arg || 'nuovo'} arg=${arg || 'nuovo'} />`
           : id === 'abbonamento' ? html`<${Abbonamento} key=${arg || 'nuovo'} arg=${arg || 'nuovo'} />`
           : id === 'bolletta' ? html`<${Bolletta} key=${arg || 'nuova'} arg=${arg || 'nuova'} />`

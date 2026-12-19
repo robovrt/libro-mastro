@@ -4,7 +4,7 @@
 //   si scarica da sola e diventa attiva quando si tocca "Aggiorna".
 // - In locale (npm run dev): prima la rete, la copia solo se il server è spento (per provare l'offline).
 // VERSIONE deve coincidere con src/versione.js e FILE con i file di src/ (verificato dai test).
-const VERSIONE = '0.20.0';
+const VERSIONE = '0.21.0';
 const CACHE = `libro-mastro-${VERSIONE}`;
 const FILE = [
   './',
@@ -28,6 +28,7 @@ const FILE = [
   'engine/errori.js',
   'engine/impostazioni.js',
   'engine/espressioni.js',
+  'engine/estratti.js',
   'engine/mese.js',
   'engine/movimenti.js',
   'engine/nuovoanno.js',
@@ -40,6 +41,7 @@ const FILE = [
   'excel/celle.js',
   'excel/confronto.js',
   'excel/esporta.js',
+  'excel/estratti.js',
   'excel/importa.js',
   'excel/layout.js',
   'excel/xml.js',
@@ -61,6 +63,7 @@ const FILE = [
   'ui/condivisione.js',
   'ui/dati.js',
   'ui/entrata.js',
+  'ui/estratti.js',
   'ui/esporta.js',
   'ui/icone.js',
   'ui/impostazioni.js',
