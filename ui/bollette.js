@@ -7,6 +7,8 @@ import {
   conBolletteDalFile, meseProposto, MANUALE,
 } from '../engine/bollette.js';
 import { leggiBollette } from '../excel/bollette.js';
+import { testoPdf } from '../dati/pdf.js';
+import { datiBolletta } from '../engine/pdfbolletta.js';
 import { nomeMese } from '../engine/calendario.js';
 import { haModificheManuali } from '../engine/buste.js';
 import { formattaEuro as euro, importoDaCampo, campoDaImporto } from '../engine/soldi.js';
@@ -126,6 +128,8 @@ export function Bolletta({ arg }) {
   const s = useSalva(carica);
   useEffect(() => { carica(); }, []);
   const [campi, setCampi] = useState(null);
+  const [dalPdf, setDalPdf] = useState(null);      // { testo, tipo } dopo la lettura del PDF
+  const [leggendo, setLeggendo] = useState(false);
   const oggi = oggiLocale();
   useEffect(() => {
     if (!dati?.libro || campi) return;
@@ -152,10 +156,30 @@ export function Bolletta({ arg }) {
   };
   const etichetta = (t, x) => html`<label class="campo-etichetta">${t}${x}</label>`;
   const mesi = mesiScelta(libro, oggi, [campi.da, campi.a]);
+  const meseAnno = (ym) => `${nomeMese(ym).toLowerCase()} ${ym.slice(0, 4)}`;
+  const leggiPdf = async (ev) => {
+    const f = ev.currentTarget.files?.[0];
+    ev.currentTarget.value = '';
+    if (!f) return;
+    setLeggendo(true); setDalPdf(null);
+    try {
+      const d = datiBolletta(await testoPdf(await f.arrayBuffer()));
+      if (!d.trovati) throw new Errore('Nel PDF non trovo né il periodo, né i kWh, né il totale: scrivi i dati a mano.');
+      setCampi({ ...campi, ...(d.da ? { da: d.da, a: d.a } : {}), ...(d.kwh != null ? { kwh: String(d.kwh).replace('.', ',') } : {}),
+        ...(d.importo != null ? { euro: campoDaImporto(d.importo) } : {}) });
+      const letti = [d.da && (d.da === d.a ? meseAnno(d.da) : `${meseAnno(d.da)} – ${meseAnno(d.a)}`), d.kwh != null && kwhTesto(d.kwh), d.importo != null && euro(d.importo)].filter(Boolean);
+      const mancano = [!d.da && 'il periodo', d.kwh == null && 'i kWh', d.importo == null && 'il totale'].filter(Boolean);
+      setDalPdf({ tipo: mancano.length ? 'attenzione' : 'ok', testo: `Dal PDF: ${letti.join(', ')}.${mancano.length ? ` Non ho trovato ${mancano.join(' e ')}: scrivili a mano.` : ' Controlla e salva.'}` });
+    } catch (e) { setDalPdf({ tipo: 'errore', testo: testoErrore(e) }); } finally { setLeggendo(false); }
+  };
+  const doppia = (libro.bollette ?? []).find((x) => x.id !== b?.id && x.da <= campi.a && x.a >= campi.da);
   return html`<main class="schermata">
     ${s.errore && html`<p class="avviso-errore" role="status">${s.errore}</p>`}
     <section class="card">
       <p class="lbl">${b ? 'Bolletta' : 'Nuova bolletta'}</p>
+      ${!b && html`<label class="tasto secondario tasto-link">${leggendo ? 'Leggo il PDF…' : 'Leggi dal PDF della bolletta'}
+        <input type="file" class="nascosto" accept="application/pdf,.pdf" onChange=${leggiPdf} /></label>`}
+      ${dalPdf && html`<p class=${dalPdf.tipo === 'ok' ? 'avviso-ok' : dalPdf.tipo === 'attenzione' ? 'avviso-attenzione' : 'avviso-errore'} role="status">${dalPdf.testo}</p>`}
       <div class="due-mesi">
         ${etichetta('Dal mese', html`<${SceltaMese} valore=${campi.da} mesi=${mesi} onScegli=${(v) => cambia({ da: v, a: campi.a < v ? v : campi.a })} />`)}
         ${etichetta('Al mese', html`<${SceltaMese} valore=${campi.a} mesi=${mesi} min=${campi.da} onScegli=${(v) => cambia({ a: v })} />`)}
@@ -170,6 +194,7 @@ export function Bolletta({ arg }) {
         <option value="nuovo">Nuovo fornitore…</option>
       </select>`)}
       ${campi.fornitore === 'nuovo' && etichetta('Nome del fornitore', html`<input class="campo" type="text" maxlength="40" value=${campi.nuovo} onInput=${(ev) => cambia({ nuovo: ev.currentTarget.value })} />`)}
+      ${doppia && html`<p class="avviso-attenzione">C'è già una bolletta per ${descriviPeriodo(doppia).toLowerCase()}: controlla di non inserirla due volte.</p>`}
       <label class="spunta"><input type="checkbox" checked=${campi.bonus} onChange=${(ev) => cambia({ bonus: ev.currentTarget.checked })} /><span>Bonus sociale</span></label>
       ${etichetta('Nota', html`<input class="campo" type="text" maxlength="200" placeholder="facoltativa" value=${campi.nota} onInput=${(ev) => cambia({ nota: ev.currentTarget.value })} />`)}
       <button type="button" class="tasto" disabled=${s.occupato || Number.isNaN(kwh) || Number.isNaN(importo)} onClick=${() => s.chiedi(libro, trasforma, '#bollette')}>Salva</button>
