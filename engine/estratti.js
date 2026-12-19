@@ -2,7 +2,7 @@
 // si parte da una tabella (righe di celle) già letta, si riconosce il formato dalle intestazioni, si confronta ogni riga
 // con il libro e si applicano le scelte dell'utente. Nel codice nessun nome di banca: i formati si riconoscono dalle colonne.
 import { meseDi, aggiungiMesi } from './calendario.js';
-import { UNITA } from './soldi.js';
+import { UNITA, somma } from './soldi.js';
 import { contiPersonali, creaSpesa, nuovoId, dataValida, mesiDiSpesa } from './spesa.js';
 import { creaEntrata, nuovoIdEntrata, mesiPerData, conEntrataArrivata, TIPI } from './entrate.js';
 import { creaTrasferimento, nuovoIdTrasferimento } from './cointestato.js';
@@ -120,9 +120,33 @@ export function leggiEstratto(tabellaGrezza) {
       if (!riga.data || !riga.importo || STATI_ESCLUSI.test(riga.stato)) { scartate += 1; continue; }
       righe.push(riga);
     }
-    return { formato: formato.id, righe, scartate };
+    return { formato: formato.id, righe, scartate, saldoFinale: saldoDelFile(formato.id, tabella.slice(0, i), righe) };
   }
-  return { formato: null, righe: [], scartate: 0 };
+  return { formato: null, righe: [], scartate: 0, saldoFinale: null };
+}
+
+/**
+ * Saldo del conto secondo il file, dopo tutti i suoi movimenti (§2.28): per il conto corrente il "Saldo Finale"
+ * dell'intestazione più i movimenti solo autorizzati (la banca non li conta ancora); per gli altri formati il saldo
+ * dopo l'ultimo movimento che lo riporta, più i movimenti in sospeso venuti dopo (senza saldo).
+ * @returns {null | { saldo, data, sospesi }} data = giorno dell'ultimo movimento del file
+ */
+function saldoDelFile(formato, intestazione, righe) {
+  if (!righe.length) return null;
+  const data = righe.map((r) => r.data).sort().at(-1);
+  if (formato === 'conto') {
+    const m = intestazione.flat().map(testo).join(' ').match(/saldo finale\s*:?\s*(-?[\d.,]+)/i);
+    const saldo = m ? importoDaCella(m[1]) : null;
+    if (saldo == null) return null;
+    const sospesi = somma(righe.filter((r) => /autorizzat/i.test(r.stato)).map((r) => r.importo));
+    return { saldo: saldo + sospesi, data, sospesi };
+  }
+  // in ordine dal più vecchio al più recente (alcune app elencano dal più recente)
+  const cronologico = righe[0].data > righe.at(-1).data ? [...righe].reverse() : righe;
+  const ultimo = cronologico.map((r) => r.saldo != null).lastIndexOf(true);
+  if (ultimo < 0) return null;
+  const sospesi = somma(cronologico.slice(ultimo + 1).filter((r) => r.saldo == null).map((r) => r.importo));
+  return { saldo: cronologico[ultimo].saldo + sospesi, data, sospesi };
 }
 
 /** Chiave della descrizione per le regole imparate: le prime tre parole, senza numeri né simboli. */

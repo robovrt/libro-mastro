@@ -6,6 +6,7 @@ import { oggiLocale } from '../dati/importazione.js';
 import { proponiImport, conImport, contaProposte } from '../engine/estratti.js';
 import { estrattoDaFile } from '../excel/estratti.js';
 import { contiPersonali, contoPredefinito } from '../engine/spesa.js';
+import { saldiConti, conSaldoReale } from '../engine/conti.js';
 import { TIPI, nomeTipo } from '../engine/entrate.js';
 import { formattaEuro as euro } from '../engine/soldi.js';
 import { nomeMese } from '../engine/calendario.js';
@@ -61,6 +62,7 @@ export function Importa({ arg }) {
   const [file, setFile] = useState(null);            // { nome, estratto }
   const [scelte, setScelte] = useState(null);
   const [leggendo, setLeggendo] = useState(false);
+  const [usaSaldo, setUsaSaldo] = useState(true);
   if (!dati) return html`<main class="schermata"><p class="sec">${s.errore ?? 'Caricamento…'}</p></main>`;
   const { libro } = dati;
   if (!libro) return html`<main class="schermata"><section class="card"><p>Importa prima il file Excel.</p><a class="tasto tasto-link" href="#impostazioni">Vai a Impostazioni → Dati</a></section></main>`;
@@ -75,7 +77,13 @@ export function Importa({ arg }) {
   const daFare = proposte ? proposte.map((r, i) => [r, i]).filter(([r]) => DA_MOSTRARE(r.proposta.azione)) : [];
   const pronte = daFare.every(([, i]) => completa(scelteAttuali[i]));
   const cheCrea = daFare.filter(([, i]) => scelteAttuali[i].azione !== 'salta').length;
-  const ultimoSaldo = file?.estratto.righe.find((r) => r.saldo != null) ?? null;
+  const sf = file?.estratto.saldoFinale ?? null;
+  // saldo atteso del conto se si conferma così (null finché manca qualche scelta)
+  let atteso = null;
+  if (proposte && sf && pronte) {
+    try { atteso = saldiConti(conImport(libro, idConto, proposte, scelteAttuali, oggi).libro, oggi).find((k) => k.id === idConto)?.atteso ?? null; } catch { atteso = null; }
+  }
+  const conSaldo = !!sf && usaSaldo;
 
   const scegli = async (ev) => {
     const f = ev.currentTarget.files?.[0];
@@ -84,8 +92,10 @@ export function Importa({ arg }) {
     setLeggendo(true); s.setErrore(null); setFile(null); setScelte(null);
     try { setFile({ nome: f.name, estratto: estrattoDaFile(await f.arrayBuffer(), f.name) }); } catch (e) { s.setErrore(testoErrore(e)); } finally { setLeggendo(false); }
   };
-  const conferma = () => s.chiedi(libro, (l) => conImport(l, idConto, proponiImport(l, idConto, file.estratto), scelteAttuali, oggi).libro,
-    `#patrimonio/${encodeURIComponent(idConto)}`);
+  const conferma = () => s.chiedi(libro, (l) => {
+    const dopo = conImport(l, idConto, proponiImport(l, idConto, file.estratto), scelteAttuali, oggi).libro;
+    return conSaldo ? conSaldoReale(dopo, idConto, sf.saldo, oggi) : dopo;
+  }, `#patrimonio/${encodeURIComponent(idConto)}`);
 
   return html`<main class="schermata">
     ${s.messaggi}
@@ -116,8 +126,19 @@ export function Importa({ arg }) {
     ${n.registrate > 0 && html`<details class="card"><summary class="lbl">Già registrati (${n.registrate})</summary>
       ${proposte.filter((r) => r.proposta.azione === 'registrata').map((r) => html`<div class="riga voce-conto"><span>${dataIt(r.data)} · ${r.descrizione}</span><span class="tnum sec">${conSegno(r.importo)}</span></div>`)}
     </details>`}
-    ${ultimoSaldo && html`<p class="sec">Nel file il saldo dopo l'ultimo movimento è ${euro(ultimoSaldo.saldo)}: dopo l'import puoi confrontarlo con «Saldo reale».</p>`}
-    <button type="button" class="tasto" disabled=${s.occupato || !pronte || daFare.length === 0} onClick=${conferma}>
-      ${!pronte ? 'Scegli voce o conto dove manca' : daFare.length === 0 ? 'Niente di nuovo da importare' : cheCrea === 0 ? 'Conferma (niente da registrare)' : `Conferma: ${cheCrea} ${cheCrea === 1 ? 'registrazione' : 'registrazioni'}`}</button>`}
+    ${sf && html`<section class="card">
+      <p class="lbl">Saldo del conto</p>
+      <div class="riga"><span>Nel file, al ${dataIt(sf.data)}</span><span class="tnum">${euro(sf.saldo)}</span></div>
+      ${sf.sospesi !== 0 && html`<p class="sec">Compresi ${conSegno(sf.sospesi)} di movimenti in sospeso.</p>`}
+      ${atteso != null && html`<div class="riga"><span>Atteso nell'app dopo l'import</span><span class="tnum">${euro(atteso)}</span></div>
+        <p class=${atteso === sf.saldo ? 'avviso-ok' : 'avviso-attenzione'}>${atteso === sf.saldo ? '✓ Coincidono.' : `Differenza: ${conSegno(sf.saldo - atteso)}`}</p>`}
+      <label class="spunta"><input type="checkbox" checked=${usaSaldo} onChange=${(ev) => setUsaSaldo(ev.currentTarget.checked)} />
+        <span>Salva ${euro(sf.saldo)} come saldo reale di oggi</span></label>
+      <p class="sec">Solo se dopo il ${dataIt(sf.data)} non hai fatto altri movimenti con questo conto.</p>
+    </section>`}
+    <button type="button" class="tasto" disabled=${s.occupato || !pronte || (daFare.length === 0 && !conSaldo)} onClick=${conferma}>
+      ${!pronte ? 'Scegli voce o conto dove manca'
+        : daFare.length === 0 ? (conSaldo ? 'Salva il saldo reale' : 'Niente di nuovo da importare')
+        : cheCrea === 0 ? 'Conferma (niente da registrare)' : `Conferma: ${cheCrea} ${cheCrea === 1 ? 'registrazione' : 'registrazioni'}`}</button>`}
   </main>`;
 }
