@@ -43,6 +43,9 @@ export const VENDITE = { id: 'vendite', titolo: 'In vendita' };
 export const OGGETTO = { id: 'oggetto', titolo: 'Oggetto' };
 /** Importa movimenti dalle app di banca e pagamenti (SPEC §2.28): da Patrimonio. */
 export const IMPORTA = { id: 'importa', titolo: 'Importa movimenti' };
+/** Obiettivi di risparmio (SPEC §2.30): dal riquadro del Mese. */
+export const OBIETTIVI = { id: 'obiettivi', titolo: 'Obiettivi' };
+export const OBIETTIVO = { id: 'obiettivo', titolo: 'Obiettivo' };
 
 export function InArrivo({ scheda }) {
   return html`

@@ -396,3 +396,10 @@ details.card > summary::-webkit-details-marker { display: none; }
 .barra-ritmo span { display: block; height: 100%; border-radius: 999px; background: var(--accento); }
 .barra-ritmo.oltre span { background: var(--avviso); }
 
+/* Obiettivi di risparmio (§2.30) */
+.conto.obiettivo .nome .barra-ritmo { margin-top: 6px; }
+.barra-ritmo.piena span { background: var(--pos); }
+.obiettivo .destra { display: grid; justify-items: end; text-align: right; flex: none; }
+.destra-riga { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.tasto-x { width: 32px; height: 32px; border-radius: 999px; border: 1px solid var(--card-bordo); background: transparent; color: var(--testo-2); cursor: pointer; }
+

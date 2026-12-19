@@ -9,6 +9,7 @@ import { contiPersonali } from '../engine/spesa.js';
 import { contoPredefinitoEntrata, mesiPerData, descriviMese } from '../engine/entrate.js';
 import { formattaEuro as euro, importoDaCampo, campoDaImporto } from '../engine/soldi.js';
 import { useSalva } from './abbonamenti.js';
+import { riepilogoObiettivi } from '../engine/obiettivi.js';
 import { Errore, testoErrore } from '../engine/errori.js';
 
 const dataIt = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}/${iso.slice(0, 4)}`;
@@ -91,7 +92,8 @@ export function Vendite() {
 
 /** Scheda "Venduto": prezzo finale, giorno e conto; l'incasso diventa un'entrata "extra". */
 function Vendita({ libro, o, oggi, occupato, onVenduto }) {
-  const [v, setV] = useState({ prezzo: campoDaImporto(o.prezzo), data: oggi, conto: contoPredefinitoEntrata(libro, 'extra') });
+  const [v, setV] = useState({ prezzo: campoDaImporto(o.prezzo), data: oggi, conto: contoPredefinitoEntrata(libro, 'extra'), obiettivo: '' });
+  const obiettivi = riepilogoObiettivi(libro, oggi).aperti;
   const cambia = (x) => setV({ ...v, ...x });
   const prezzo = importoDaCampo(v.prezzo);
   const mese = mesiPerData(libro, v.data)[0];
@@ -103,8 +105,10 @@ function Vendita({ libro, o, oggi, occupato, onVenduto }) {
     </div>
     <label class="campo-etichetta">Soldi arrivati su<select class="campo" value=${v.conto} onChange=${(ev) => cambia({ conto: ev.currentTarget.value })}>
       ${contiPersonali(libro).map((k) => html`<option value=${k.id}>${k.nome}</option>`)}</select></label>
+    ${obiettivi.length > 0 && html`<label class="campo-etichetta">Metti da parte in<select class="campo" value=${v.obiettivo} onChange=${(ev) => cambia({ obiettivo: ev.currentTarget.value })}>
+      <option value="">Nessun obiettivo</option>${obiettivi.map((x) => html`<option value=${x.id}>${x.nome}</option>`)}</select></label>`}
     ${mese && html`<p class="sec">Entrata «Extra». ${descriviMese(mese)}.</p>`}
-    <button type="button" class="tasto" disabled=${occupato || !Number.isInteger(prezzo) || !mese} onClick=${() => onVenduto({ prezzo, data: v.data, conto: v.conto })}>Venduto</button>
+    <button type="button" class="tasto" disabled=${occupato || !Number.isInteger(prezzo) || !mese} onClick=${() => onVenduto({ prezzo, data: v.data, conto: v.conto, obiettivo: v.obiettivo || null })}>Venduto</button>
   </section>`;
 }
 
@@ -147,7 +151,7 @@ export function Oggetto({ arg }) {
     ${o?.venduto && html`<section class="card">
       <p class="lbl">Venduto</p>
       <div class="riga"><span>Il ${dataIt(o.venduto.data)} su ${contiPersonali(libro).find((k) => k.id === o.venduto.conto)?.nome ?? '?'}</span><span class="tnum pos">+${euro(o.venduto.prezzo)}</span></div>
-      <p class="sec">L'incasso è un'entrata «Extra»: la trovi in Patrimonio, tra le entrate inserite a mano.</p>
+      <p class="sec">L'incasso è un'entrata «Extra»: la trovi in Patrimonio, tra le entrate inserite a mano.${o.venduto.obiettivo ? ` Messo da parte in «${(libro.obiettivi ?? []).find((x) => x.id === o.venduto.obiettivo)?.nome ?? '?'}».` : ''}</p>
       <button type="button" class="tasto secondario" disabled=${s.occupato} onClick=${() => confirm(`Annullare la vendita di ${o.nome}? Anche l'entrata di ${euro(o.venduto.prezzo)} sparisce.`)
         && s.chiedi(libro, (l) => senzaVendita(l, o.id), null, 'Vendita annullata.')}>Annulla la vendita</button>
     </section>`}

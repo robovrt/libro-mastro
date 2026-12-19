@@ -3,6 +3,7 @@
 import { somma, UNITA } from './soldi.js';
 import { dataValida } from './spesa.js';
 import { creaEntrata, mesiPerData, nuovoIdEntrata } from './entrate.js';
+import { conMovimentoObiettivo, senzaRif } from './obiettivi.js';
 import { Errore } from './errori.js';
 
 export const STATI = [
@@ -76,9 +77,9 @@ export function senzaOggetto(libro, id) {
 
 /**
  * Venduto: prezzo finale, giorno (oggi o prima) e conto. Crea un'entrata "extra" nelle entrate del mese della vendita
- * (nota "Venduto: <nome>") e la collega all'oggetto.
+ * (nota "Venduto: <nome>") e la collega all'oggetto. Con `obiettivo` l'incasso si mette anche da parte in quell'obiettivo (§2.30).
  */
-export function conVendita(libro, id, { prezzo, data, conto }, { oggi, idEntrata = nuovoIdEntrata() }) {
+export function conVendita(libro, id, { prezzo, data, conto, obiettivo = null }, { oggi, idEntrata = nuovoIdEntrata() }) {
   const o = trova(libro, id);
   if (o.venduto) throw new Errore('Questo oggetto è già venduto.');
   if (!importoValido(prezzo)) throw new Errore('Scrivi il prezzo di vendita: maggiore di zero, al massimo 2 decimali.');
@@ -86,20 +87,20 @@ export function conVendita(libro, id, { prezzo, data, conto }, { oggi, idEntrata
   const mese = mesiPerData(libro, data)[0];
   if (!mese) throw new Errore('Il giorno della vendita è fuori dal libro.');
   const entrata = creaEntrata(libro, { data, mese, tipo: 'extra', importo: prezzo, conto, nota: `Venduto: ${o.nome}`.slice(0, 200) }, { id: idEntrata });
-  return {
-    ...libro,
+  const venduto = { ...libro,
     entrate: [...libro.entrate, entrata],
     vendite: libro.vendite.map((x) => (x.id === id
-      ? { ...x, stato: 'venduto', venduto: { data, prezzo, conto, entrata: idEntrata, statoPrima: x.stato } } : x)),
+      ? { ...x, stato: 'venduto', venduto: { data, prezzo, conto, entrata: idEntrata, statoPrima: x.stato, ...(obiettivo ? { obiettivo } : {}) } } : x)),
   };
+  return obiettivo ? conMovimentoObiettivo(venduto, obiettivo, { data, importo: prezzo, nota: entrata.nota, rif: `ve:${id}` }, { oggi }) : venduto;
 }
 
-/** Annulla la vendita: l'entrata collegata sparisce (se c'è ancora) e l'oggetto torna allo stato di prima. */
+/** Annulla la vendita: l'entrata collegata sparisce (se c'è ancora), come il versamento nell'obiettivo, e l'oggetto torna allo stato di prima. */
 export function senzaVendita(libro, id) {
   const o = trova(libro, id);
   if (!o.venduto) throw new Errore('Questo oggetto non è venduto.');
   return {
-    ...libro,
+    ...senzaRif(libro, `ve:${id}`),
     entrate: libro.entrate.filter((e) => e.id !== o.venduto.entrata),
     vendite: libro.vendite.map((x) => (x.id === id ? { ...x, stato: o.venduto.statoPrima ?? 'pubblicato', venduto: null } : x)),
   };

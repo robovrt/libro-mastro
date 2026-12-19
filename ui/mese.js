@@ -16,6 +16,7 @@ import { PromemoriaBackup } from './promemoria.js';
 import { RiquadroBollette } from './bollette.js';
 import { RiquadroAbbonamenti } from './abbonamenti.js';
 import { RiquadroVendite } from './vendite.js';
+import { RiquadroObiettivi } from './obiettivi.js';
 import { RiquadroStatistiche } from './statistiche.js';
 import { RiquadroAppunti } from './appunti.js';
 import { testoErrore, GENERICO } from '../engine/errori.js';
@@ -167,6 +168,7 @@ export function Mese() {
       <${RiquadroAppunti} libro=${stato.libro} />
       <${RiquadroBollette} libro=${stato.libro} />
       <${RiquadroAbbonamenti} libro=${stato.libro} oggi=${stato.oggi} />
+      <${RiquadroObiettivi} libro=${stato.libro} oggi=${stato.oggi} />
       <${RiquadroVendite} libro=${stato.libro} oggi=${stato.oggi} />
       <${RiquadroStatistiche} libro=${stato.libro} oggi=${stato.oggi} />
       <${Periodo} r=${r} />
