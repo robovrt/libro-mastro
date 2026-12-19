@@ -4,7 +4,7 @@
 //   si scarica da sola e diventa attiva quando si tocca "Aggiorna".
 // - In locale (npm run dev): prima la rete, la copia solo se il server è spento (per provare l'offline).
 // VERSIONE deve coincidere con src/versione.js e FILE con i file di src/ (verificato dai test).
-const VERSIONE = '0.21.0';
+const VERSIONE = '0.22.0';
 const CACHE = `libro-mastro-${VERSIONE}`;
 const FILE = [
   './',
@@ -33,6 +33,7 @@ const FILE = [
   'engine/movimenti.js',
   'engine/nuovoanno.js',
   'engine/patrimonio.js',
+  'engine/previsione.js',
   'engine/soldi.js',
   'engine/spesa.js',
   'engine/statistiche.js',
@@ -73,6 +74,7 @@ const FILE = [
   'ui/nuovo.js',
   'ui/nuovoanno.js',
   'ui/patrimonio.js',
+  'ui/previsione.js',
   'ui/promemoria.js',
   'ui/schermate.js',
   'ui/spesa.js',

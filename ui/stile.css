@@ -390,3 +390,9 @@ label.tasto { cursor: pointer; }
 .riga-import .tasti { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 details.card > summary { cursor: pointer; list-style: none; }
 details.card > summary::-webkit-details-marker { display: none; }
+
+/* Previsione di fine mese (§2.29): ritmo di spesa rispetto a quanto si può spendere al giorno */
+.barra-ritmo { height: 8px; border-radius: 999px; background: var(--card-bordo); overflow: hidden; }
+.barra-ritmo span { display: block; height: 100%; border-radius: 999px; background: var(--accento); }
+.barra-ritmo.oltre span { background: var(--avviso); }
+

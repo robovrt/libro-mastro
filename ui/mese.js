@@ -6,7 +6,9 @@ import { oggiLocale } from '../dati/importazione.js';
 import { calcolaLibro } from '../engine/cashflow.js';
 import { riepilogoMese, meseIniziale } from '../engine/mese.js';
 import { avvisoMeseScorso, descriviNonSpuntate } from '../engine/buste.js';
-import { nomeMese } from '../engine/calendario.js';
+import { nomeMese, meseDi } from '../engine/calendario.js';
+import { previsioneMese } from '../engine/previsione.js';
+import { Previsione } from './previsione.js';
 import { formattaEuro } from '../engine/soldi.js';
 import { Icona } from './icone.js';
 import { AvvisoNuovoAnno } from './nuovoanno.js';
@@ -159,6 +161,7 @@ export function Mese() {
       <${AvvisoNuovoAnno} libro=${stato.libro} oggi=${stato.oggi} />
       <${PromemoriaBackup} />
       <${Principale} r=${r} />
+      ${chiave === meseDi(stato.oggi) && html`<${Previsione} p=${previsioneMese(stato.libro, stato.ris, stato.oggi)} alGiorno=${r.alGiorno} />`}
       <${Settimane} r=${r} />
       <${Categorie} r=${r} />
       <${RiquadroAppunti} libro=${stato.libro} />
