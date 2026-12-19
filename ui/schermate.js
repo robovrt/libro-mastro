@@ -6,7 +6,7 @@ import { TEMI, leggiScelta, salvaScelta } from './tema.js';
 import { disponibileSenzaRete } from './aggiornamento.js';
 import { VERSIONE } from '../versione.js';
 import { IlLibro } from './impostazioni.js';
-import { EsportaExcel } from './esporta.js';
+import { EsportaExcel, EsportaAnno } from './esporta.js';
 import { RiquadroNuovoAnno } from './nuovoanno.js';
 
 /** Schede della barra in basso, nell'ordine in cui compaiono (SPEC §13). */
@@ -77,5 +77,5 @@ export function Impostazioni() {
 
 /** Impostazioni: prima i dati (import, backup), poi il libro (§2.17), aspetto e informazioni. */
 export function PaginaImpostazioni() {
-  return html`<${Dati} /><${EsportaExcel} /><${RiquadroNuovoAnno} /><${IlLibro} /><${Impostazioni} />`;
+  return html`<${Dati} /><${EsportaExcel} /><${EsportaAnno} /><${RiquadroNuovoAnno} /><${IlLibro} /><${Impostazioni} />`;
 }
