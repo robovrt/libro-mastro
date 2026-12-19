@@ -30,7 +30,8 @@ export function RiquadroAbbonamenti({ libro, oggi }) {
   </section>`;
 }
 
-function useSalva(carica) {
+/** Salvataggio con rilettura e controllo, e primo backup prima della prima modifica (usato anche da In vendita). */
+export function useSalva(carica) {
   const [errore, setErrore] = useState(null);
   const [ok, setOk] = useState(null);
   const [occupato, setOccupato] = useState(false);

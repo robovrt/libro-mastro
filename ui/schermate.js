@@ -38,6 +38,9 @@ export const ABBONAMENTI = { id: 'abbonamenti', titolo: 'Abbonamenti' };
 export const ABBONAMENTO = { id: 'abbonamento', titolo: 'Abbonamento' };
 /** Grafici e statistiche (SPEC §2.26): dal riquadro del Mese. */
 export const STATISTICHE = { id: 'statistiche', titolo: 'Statistiche' };
+/** In vendita (SPEC §2.27): dal riquadro del Mese. */
+export const VENDITE = { id: 'vendite', titolo: 'In vendita' };
+export const OGGETTO = { id: 'oggetto', titolo: 'Oggetto' };
 
 export function InArrivo({ scheda }) {
   return html`

@@ -166,6 +166,12 @@ export function abbonamentiPersi(attuale, nuovo) {
   return { numero: (attuale?.abbonamenti ?? []).filter((a) => nuovi.get(a.id) !== JSON.stringify(a)).length };
 }
 
+/** Oggetti in vendita (§2.27) che nei dati nuovi mancano o sono diversi. */
+export function venditePerse(attuale, nuovo) {
+  const nuovi = new Map((nuovo?.vendite ?? []).map((o) => [o.id, JSON.stringify(o)]));
+  return { numero: (attuale?.vendite ?? []).filter((o) => nuovi.get(o.id) !== JSON.stringify(o)).length };
+}
+
 /** Bollette inserite o cambiate sul telefono (§2.24) che nei dati nuovi mancano o sono diverse. */
 export function bollettePerse(attuale, nuovo) {
   const nuove = new Map((nuovo?.bollette ?? []).map((b) => [b.id, JSON.stringify(b)]));
@@ -187,10 +193,11 @@ export function perditeSostituzione(attuale, nuovo) {
   const entrate = entratePerse(attuale, nuovo), saldi = saldiPersi(attuale, nuovo), valori = valoriPersi(attuale, nuovo);
   const trasferimenti = trasferimentiPersi(attuale, nuovo), impostazioni = impostazioniPerse(attuale, nuovo), appunti = appuntiPersi(attuale, nuovo);
   const anni = anniPersi(attuale, nuovo), bollette = bollettePerse(attuale, nuovo), abbonamenti = abbonamentiPersi(attuale, nuovo);
+  const vendite = venditePerse(attuale, nuovo);
   return {
     numero: spese.numero + movimenti.numero + fisse.numero + entrate.numero + saldi.numero + valori.numero + trasferimenti.numero
-      + impostazioni.numero + appunti.numero + anni.numero + bollette.numero + abbonamenti.numero,
-    spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni, bollette, abbonamenti,
+      + impostazioni.numero + appunti.numero + anni.numero + bollette.numero + abbonamenti.numero + vendite.numero,
+    spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni, bollette, abbonamenti, vendite,
   };
 }
 
@@ -205,7 +212,7 @@ const numero = (x) => x?.numero ?? 0;
  */
 const anniTesto = (anni) => (anni.numero === 1 ? `l'anno ${anni.anni[0]} aperto nell'app` : `gli anni ${elenca(anni.anni.map(String))} aperti nell'app`);
 
-export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni, bollette, abbonamenti }) {
+export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni, bollette, abbonamenti, vendite }) {
   return elenca([
     numero(anni) && anniTesto(anni),
     numero(spese) && descriviPerse(spese),
@@ -220,11 +227,12 @@ export function descriviPerdite({ spese, movimenti, fisse, entrate, saldi, valor
     numero(appunti) && `${appunti.numero} ${appunti.numero === 1 ? 'appunto' : 'appunti'}`,
     numero(bollette) && `${bollette.numero} ${bollette.numero === 1 ? 'bolletta inserita o cambiata' : 'bollette inserite o cambiate'} sul telefono`,
     numero(abbonamenti) && `${abbonamenti.numero} ${abbonamenti.numero === 1 ? 'abbonamento' : 'abbonamenti'}`,
+    numero(vendite) && `${vendite.numero} ${vendite.numero === 1 ? 'oggetto in vendita' : 'oggetti in vendita'}`,
   ].filter(Boolean));
 }
 
 /** Testo della spunta di conferma: "cancella le 2 spese inserite a mano, la modifica ai movimenti e …". */
-export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni, bollette, abbonamenti }) {
+export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi, valori, trasferimenti, impostazioni, appunti, anni, bollette, abbonamenti, vendite }) {
   const parte = (n, uno, molti) => (n === 1 ? uno : `le ${n} ${molti}`);
   return `cancella ${elenca([
     numero(anni) && anniTesto(anni),
@@ -240,6 +248,7 @@ export function testoConfermaPerdite({ spese, movimenti, fisse, entrate, saldi, 
     numero(appunti) && parte(appunti.numero, 'l\'appunto', 'appunti'),
     numero(bollette) && parte(bollette.numero, 'la bolletta inserita o cambiata sul telefono', 'bollette inserite o cambiate sul telefono'),
     numero(abbonamenti) && parte(abbonamenti.numero, 'l\'abbonamento', 'abbonamenti'),
+    numero(vendite) && (vendite.numero === 1 ? 'l\'oggetto in vendita' : `i ${vendite.numero} oggetti in vendita`),
   ].filter(Boolean))}`;
 }
 
